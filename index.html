@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>柴日花室｜線上訂購</title>
+<meta name="description" content="柴日花室草莓花束線上訂購｜冷藏宅配到府｜銀行匯款付款">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍓</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="defs"></div>
+<header class="top"><div class="in">
+  <div class="brand"><svg width="26" height="30" viewBox="0 0 40 46"><use href="#berry"/></svg><span id="brandTxt">柴日花室</span></div>
+  <nav class="nav"><a href="#shop" data-h="shop">訂購</a><a href="#lookup" data-h="lookup">查詢訂單</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div id="banner" class="banner hidden"></div>
+
+  <!-- ===== 訂購 ===== -->
+  <section id="v-shop">
+    <div class="hgroup"><h1>挑一束，把甜蜜送出去</h1><p>嚴選大顆草莓、時尚包裝｜冷藏宅配到府｜銀行匯款付款</p></div>
+    <div class="grid">
+      <div>
+        <div class="sec" style="margin-top:0"><b>1</b>選擇花束與數量</div>
+        <div class="prods" id="prods"></div>
+
+        <div class="sec"><b>2</b>優惠代碼（選填）</div>
+        <div class="card">
+          <div id="cpIn" class="inline">
+            <input type="text" id="cpCode" placeholder="輸入優惠代碼" maxlength="30" style="flex:1;min-width:180px;text-transform:uppercase" autocomplete="off">
+            <button class="btn p" id="cpApply" type="button">套用</button>
+          </div>
+          <div id="cpOn" class="inline hidden"><span class="pill s-completed" id="cpTag" style="font-size:15px;padding:6px 12px"></span><button class="btn sm" id="cpRemove" type="button">移除代碼</button></div>
+          <div id="cpMsg"></div>
+        </div>
+
+        <form id="orderForm" novalidate>
+          <div class="sec"><b>3</b>訂購人與收件資訊</div>
+          <div class="card">
+            <div class="row2">
+              <div class="f"><label for="bName">訂購人姓名 *</label><input type="text" id="bName" maxlength="50" autocomplete="name"><div class="err"></div></div>
+              <div class="f"><label for="bPhone">手機 *</label><input type="tel" id="bPhone" maxlength="12" inputmode="tel" placeholder="0912345678" autocomplete="tel"><div class="err"></div></div>
+              <div class="f"><label for="bEmail">電子信箱 *</label><input type="email" id="bEmail" maxlength="120" autocomplete="email"><div class="err"></div></div>
+            </div>
+            <label class="chk"><input type="checkbox" id="same" checked>收件人同訂購人</label>
+            <div class="row2 hidden" id="recBox">
+              <div class="f"><label for="rName">收件人姓名 *</label><input type="text" id="rName" maxlength="50"><div class="err"></div></div>
+              <div class="f"><label for="rPhone">收件人手機 *</label><input type="tel" id="rPhone" maxlength="12" inputmode="tel"><div class="err"></div></div>
+            </div>
+            <div class="row-city">
+              <div class="f"><label for="city">縣市 *</label><select id="city"></select><div class="err"></div></div>
+              <div class="f"><label for="addr">收件地址 *</label><input type="text" id="addr" maxlength="200" placeholder="鄉鎮市區＋路街＋門牌" autocomplete="street-address"><div class="err"></div></div>
+            </div>
+          </div>
+
+          <div class="sec"><b>4</b>配送選項</div>
+          <div class="card">
+            <div class="f" style="max-width:260px"><label for="dDate">期望到貨日期 *</label><input type="date" id="dDate"><div class="small" id="dHint"></div><div class="err"></div></div>
+            <label class="chk"><input type="checkbox" id="cold"><span>冷藏寄送 <span id="coldFeeLbl"></span></span></label>
+            <div id="coldWarn" class="msg warn hidden">草莓是生鮮，常溫寄送可能影響品質，建議選擇冷藏。</div>
+            <div class="f" style="margin-top:12px"><label for="note">備註（卡片內容、送達時段等）</label><textarea id="note" maxlength="500"></textarea></div>
+            <label class="chk"><input type="checkbox" id="agree"><span>我已閱讀購物須知，並同意店家為出貨與客服目的使用上述個人資料 *</span></label>
+            <div class="err" id="agreeErr"></div>
+          </div>
+        </form>
+      </div>
+
+      <aside class="tag"><div class="tagcard">
+        <h3 style="font-size:17px;margin-bottom:8px">訂單摘要</h3>
+        <div id="sumLines"></div>
+        <div class="hr"></div>
+        <div class="li"><span>應付金額</span><span class="total" id="sumTotal">NT$0</span></div>
+        <button class="btn p" id="submitBtn" type="button" style="width:100%;margin-top:12px;font-size:17px">送出訂單</button>
+        <p class="small" style="margin:8px 0 0">付款方式：銀行匯款。送出後會顯示匯款帳號，請在 <span id="hrsLbl">48</span> 小時內完成匯款。</p>
+      </div></aside>
+    </div>
+  </section>
+
+  <!-- ===== 查詢訂單／訂單頁 ===== -->
+  <section id="v-lookup" class="hidden">
+    <div class="hgroup"><h1>查詢訂單／回報匯款</h1><p>輸入訂單編號與訂購人手機</p></div>
+    <div class="card" style="max-width:560px;margin-bottom:18px">
+      <div class="row2">
+        <div class="f"><label for="lkNo">訂單編號</label><input type="text" id="lkNo" placeholder="SB261128-XXXXXX" style="text-transform:uppercase"></div>
+        <div class="f"><label for="lkPhone">訂購人手機</label><input type="tel" id="lkPhone" inputmode="tel"></div>
+      </div>
+      <button class="btn p" id="lkBtn" type="button">查詢</button><div id="lkMsg"></div>
+    </div>
+  </section>
+  <section id="v-order" class="hidden"><div id="orderView"></div></section>
+</main>
+
+<div class="mbar" id="mbar"><div><div class="small">應付金額</div><div class="total" id="mTotal">NT$0</div></div><button class="btn p" id="mSubmit" type="button">送出訂單</button></div>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script type="module">
+import {
+  createApi, $, $$, esc, nt, tpDate, fmtT, toDate, addDays, diffDays, wday, normPhone, sha256, randomToken, genOrderNo, toast,
+  CITIES, STATUS, mergeConfig, checkCoupon, discountOf, describe, calcShip, okId, hydrateImages, BERRY_DEFS, bouquet,
+} from './js/core.js';
+
+$('#defs').innerHTML = BERRY_DEFS;
+let api = null, S = mergeConfig(null), stock = {}, ready = false;
+const cart = {};
+let applied = null;      // { code, doc, uses }
+let orderUnsub = null;
+
+/* ---------- 畫面 ---------- */
+const activeProducts = () => S.products.filter((p) => p.active);
+const stockOf = (p) => (p.trackStock ? (stock[p.id] ?? 0) : null);
+function renderProducts() {
+  $('#prods').innerHTML = activeProducts().map((p) => {
+    const q = cart[p.id] || 0, st = stockOf(p), sold = st === 0;
+    return `<div class="prod ${q ? 'on' : ''}"><div class="pic" ${okId(p.image) ? `data-img="${esc(p.image)}"` : ''}>${bouquet(p.count)}</div><div class="body">
+      <h3>${esc(p.name)}</h3><div class="price">${nt(p.price)}</div><p>${esc(p.desc)}</p>
+      ${sold ? '<span class="sold">已售完</span>' : `<div class="step"><button type="button" data-d="-1" data-id="${esc(p.id)}" aria-label="減少">−</button><output>${q}</output><button type="button" data-d="1" data-id="${esc(p.id)}" aria-label="增加">＋</button>${st != null && st <= 5 ? `<span class="small">剩 ${esc(st)}</span>` : ''}</div>`}
+    </div></div>`;
+  }).join('') || '<div class="empty">目前沒有上架商品</div>';
+  if (api) hydrateImages(api, $('#prods'));
+}
+function quote() {
+  const lines = activeProducts().filter((p) => cart[p.id] > 0).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: cart[p.id], total: p.price * cart[p.id] }));
+  const subtotal = lines.reduce((s, l) => s + l.total, 0), qty = lines.reduce((s, l) => s + l.qty, 0);
+  let discount = 0, cpRes = null;
+  if (applied) { cpRes = checkCoupon(applied.doc, subtotal, applied.uses); if (cpRes.ok) discount = discountOf(applied.doc, subtotal); }
+  const sh = calcShip(S, subtotal, discount, qty, $('#cold').checked);
+  return { lines, subtotal, qty, discount, cpRes, ...sh, total: subtotal - discount + sh.shipping + sh.coldFee };
+}
+const setCpMsg = (t, m) => { $('#cpMsg').innerHTML = m ? `<div class="msg ${t}">${esc(m)}</div>` : ''; };
+function renderSummary() {
+  const q = quote();
+  let h = q.lines.map((l) => `<div class="li"><span>${esc(l.name)} × ${l.qty}</span><span>${nt(l.total)}</span></div>`).join('') || '<div class="small">請先選擇花束款式與數量</div>';
+  if (q.lines.length) {
+    h += `<div class="hr"></div><div class="li"><span>商品小計</span><span>${nt(q.subtotal)}</span></div>`;
+    if (q.discount) h += `<div class="li" style="color:var(--leaf)"><span>優惠折抵（${esc(applied.code)}）</span><span>−${nt(q.discount)}</span></div>`;
+    h += `<div class="li"><span>運費${q.free ? '（免運）' : ''}</span><span>${nt(q.shipping)}</span></div>`;
+    if ($('#cold').checked) h += `<div class="li"><span>冷藏寄送</span><span>${nt(q.coldFee)}</span></div>`;
+  }
+  $('#sumLines').innerHTML = h;
+  $('#sumTotal').textContent = nt(q.lines.length ? q.total : 0); $('#mTotal').textContent = $('#sumTotal').textContent;
+  if (applied && q.cpRes && !q.cpRes.ok) setCpMsg('bad', q.cpRes.msg);
+  else if (applied && q.cpRes?.ok) setCpMsg('ok', `已套用：${describe(applied.doc)}，本次折抵 ${nt(q.discount)}`);
+  const dis = !q.lines.length || !ready;
+  $('#submitBtn').disabled = dis; $('#mSubmit').disabled = dis;
+}
+function setupForm() {
+  if (!$('#city').options.length) $('#city').innerHTML = '<option value="">請選擇</option>' + CITIES.map((c) => `<option>${c}</option>`).join('');
+  const today = tpDate();
+  $('#dDate').min = addDays(today, S.delivery.min); $('#dDate').max = addDays(today, S.delivery.max);
+  const wk = ['日', '一', '二', '三', '四', '五', '六'];
+  $('#dHint').textContent = `可選 ${S.delivery.min}～${S.delivery.max} 天後` + (S.delivery.blocked?.length ? `，週${S.delivery.blocked.map((i) => wk[i]).join('、週')}不配送` : '');
+  $('#coldFeeLbl').textContent = `（+${nt(S.shipping.cold)}${S.shipping.perBox > 0 ? `／每 ${S.shipping.perBox} 束一箱` : ''}）`;
+  $('#hrsLbl').textContent = S.payment.hours;
+  $('#brandTxt').textContent = S.store?.name || '柴日花室';
+}
+function refresh() { renderProducts(); setupForm(); renderSummary(); }
+
+/* ---------- 表單驗證 ---------- */
+function validate() {
+  const errs = {}, v = (id) => $(id).value.trim();
+  if (!v('#bName')) errs.bName = '請填寫姓名';
+  if (!/^09\d{8}$/.test(normPhone(v('#bPhone')))) errs.bPhone = '請輸入 09 開頭 10 碼手機';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('#bEmail'))) errs.bEmail = '信箱格式錯誤';
+  if (!$('#same').checked) { if (!v('#rName')) errs.rName = '請填寫收件人'; if (!/^09\d{8}$/.test(normPhone(v('#rPhone')))) errs.rPhone = '請輸入 09 開頭 10 碼手機'; }
+  if (!v('#city')) errs.city = '請選擇縣市';
+  if (v('#addr').length < 5) errs.addr = '請填寫完整地址';
+  const d = v('#dDate'), today = tpDate();
+  if (!d) errs.dDate = '請選擇日期';
+  else if (diffDays(today, d) < S.delivery.min || diffDays(today, d) > S.delivery.max) errs.dDate = '日期不在可配送範圍';
+  else if ((S.delivery.blocked || []).includes(wday(d))) errs.dDate = '該星期不配送，請換一天';
+  $$('#orderForm .f').forEach((f) => { const inp = f.querySelector('input,select'); const e = f.querySelector('.err'); if (inp && e) e.textContent = errs[inp.id] || ''; });
+  $('#agreeErr').textContent = $('#agree').checked ? '' : '請勾選同意';
+  if (!$('#agree').checked) errs.agree = 1;
+  const first = Object.keys(errs)[0];
+  if (first) { const el = $('#' + first) || $('#agree'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); }
+  return !first;
+}
+
+/* ---------- 優惠代碼 ---------- */
+async function couponUseId(code, phone) { return `${code}_${(await sha256('p:' + phone)).slice(0, 32)}`; }
+async function fetchCoupon(code) {
+  const doc = await api.get(`coupons/${code}`);
+  const phone = normPhone($('#bPhone').value);
+  const uses = doc && /^09\d{8}$/.test(phone) ? ((await api.get(`couponUses/${await couponUseId(code, phone)}`))?.count || 0) : null;
+  return { code, doc, uses };
+}
+async function applyCoupon() {
+  const code = $('#cpCode').value.trim().toUpperCase();
+  if (!code) return;
+  if (!/^[A-Z0-9_-]{2,30}$/.test(code)) return setCpMsg('bad', '代碼格式錯誤');
+  const q = quote(); if (!q.lines.length) return toast('請先選擇花束');
+  $('#cpApply').disabled = true;
+  try {
+    const c = await fetchCoupon(code); const r = checkCoupon(c.doc, q.subtotal, c.uses);
+    if (!r.ok) return setCpMsg('bad', r.msg);
+    applied = c; $('#cpTag').textContent = '🎁 ' + code; $('#cpIn').classList.add('hidden'); $('#cpOn').classList.remove('hidden'); renderSummary();
+  } catch { setCpMsg('bad', '暫時無法查詢代碼，請稍後再試'); } finally { $('#cpApply').disabled = false; }
+}
+function removeCoupon() { applied = null; $('#cpCode').value = ''; $('#cpIn').classList.remove('hidden'); $('#cpOn').classList.add('hidden'); setCpMsg(); renderSummary(); }
+
+/* ---------- 送出訂單 ---------- */
+const dlg = $('#dlg');
+const openDlg = (html) => { $('#dlgBody').innerHTML = html; if (!dlg.open) dlg.showModal(); };
+const closeDlg = () => { if (dlg.open) dlg.close(); };
+dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) closeDlg(); });
+
+async function askSubmit() {
+  let q = quote();
+  if (!q.lines.length) return toast('請先選擇花束');
+  if (!validate()) return toast('請確認紅字欄位');
+  for (const l of q.lines) { const p = S.products.find((x) => x.id === l.id); const st = stockOf(p); if (st != null && l.qty > st) return toast(`「${p.name}」庫存只剩 ${st} 束`); }
+  if (applied) { try { applied = await fetchCoupon(applied.code); } catch {} q = quote(); renderSummary(); if (q.cpRes && !q.cpRes.ok) return toast(q.cpRes.msg); }
+  openDlg(`<h2>確認送出訂單？</h2>${q.lines.map((l) => `<div class="li"><span>${esc(l.name)} × ${l.qty}</span><span>${nt(l.total)}</span></div>`).join('')}
+    <div class="hr"></div><div class="li"><span>應付金額</span><span class="total">${nt(q.total)}</span></div>
+    <p class="small">送出後顯示匯款帳號，請於 ${esc(S.payment.hours)} 小時內完成匯款。</p><div id="subMsg"></div>
+    <div class="inline" style="justify-content:flex-end"><button class="btn" data-close>再看看</button><button class="btn p" id="doSubmit">確認訂購</button></div>`);
+  $('#doSubmit').onclick = () => submitOrder(q);
+}
+async function submitOrder(q) {
+  const btn = $('#doSubmit'); btn.disabled = true; btn.textContent = '送出中…';
+  const token = randomToken(), no = genOrderNo(), same = $('#same').checked;
+  const buyer = { name: $('#bName').value.trim(), phone: normPhone($('#bPhone').value), email: $('#bEmail').value.trim().toLowerCase() };
+  const useCoupon = applied && q.cpRes?.ok;
+  const useId = useCoupon ? await couponUseId(applied.code, buyer.phone) : null;
+  const order = {
+    token, orderNo: no, status: 'pending_payment', createdAt: api.serverTime(),
+    deadline: api.ts(new Date(Date.now() + S.payment.hours * 36e5)),
+    buyer, recipient: same ? { name: buyer.name, phone: buyer.phone } : { name: $('#rName').value.trim(), phone: normPhone($('#rPhone').value) },
+    city: $('#city').value, address: $('#addr').value.trim(), date: $('#dDate').value, cold: $('#cold').checked, note: $('#note').value.trim(),
+    items: q.lines.map((l) => ({ id: l.id, name: l.name, price: l.price, qty: l.qty })), qty: q.qty, boxes: q.boxes,
+    subtotal: q.subtotal, discount: useCoupon ? q.discount : 0, shipping: q.shipping, coldFee: q.coldFee, total: q.total,
+    coupon: useCoupon ? applied.code : null, couponUse: useId, kol: useCoupon ? (applied.doc.kol || '') : null,
+    remit: null, tracking: '', history: [{ at: new Date().toISOString(), to: 'pending_payment' }],
+  };
+  const ops = [
+    { type: 'set', path: `orders/${token}`, data: order },
+    { type: 'set', path: `lookup/${await sha256(no + '|' + buyer.phone)}`, data: { token } },
+  ];
+  if (useCoupon) {
+    ops.push({ type: 'update', path: `coupons/${applied.code}`, data: { used: api.inc(1), lastOrder: token } });
+    ops.push({ type: 'set', path: `couponUses/${useId}`, data: { code: applied.code, count: api.inc(1), lastOrder: token }, merge: true });
+  }
+  for (const l of q.lines) { const p = S.products.find((x) => x.id === l.id); if (p?.trackStock) ops.push({ type: 'update', path: `stock/${p.id}`, data: { qty: api.inc(-l.qty), lastOrder: token } }); }
+  try {
+    await api.batch(ops);
+    try { localStorage.setItem('lastOrder', token); } catch {}
+    closeDlg(); Object.keys(cart).forEach((k) => delete cart[k]); applied = null; $('#orderForm').reset(); $('#cold').checked = false;
+    $('#cpIn').classList.remove('hidden'); $('#cpOn').classList.add('hidden'); setCpMsg();
+    justCreated = true; location.hash = 'o=' + token;
+  } catch (e) {
+    btn.disabled = false; btn.textContent = '確認訂購';
+    $('#subMsg').innerHTML = `<div class="msg bad">${e?.code === 'permission-denied' ? '送出失敗：商品價格、庫存或優惠代碼剛好有變動，請重新整理頁面後再試一次。' : '送出失敗，請檢查網路後再試一次。'}</div>`;
+  }
+}
+
+/* ---------- 訂單頁 ---------- */
+let justCreated = false;
+function showOrder(o) {
+  if (!o) { $('#orderView').innerHTML = `<div class="card empty">查無此訂單，請確認連結是否完整，或改用<a href="#lookup">訂單編號＋手機查詢</a>。</div>`; return; }
+  const idx = { pending_payment: 0, paid: 1, shipped: 2, completed: 3 }[o.status], pend = o.status === 'pending_payment', b = S.bank;
+  const overdue = pend && !o.remit && Date.now() > toDate(o.deadline).getTime();
+  const focused = document.activeElement?.closest?.('#remitBox');
+  if (focused) return; // 顧客正在填寫時不重繪
+  $('#orderView').innerHTML = `
+    ${justCreated ? `<div class="card" style="text-align:center;margin-bottom:16px;border-color:var(--leaf)"><div style="font-size:42px">🎉</div><h2 style="font-size:26px">訂單已成立！</h2><p class="small">請記下訂單編號，或把這個網頁加入書籤，之後回來就能查詢與回報匯款。</p></div>` : ''}
+    <div class="grid"><div>
+      <div class="card" style="margin-bottom:16px"><div class="inline" style="justify-content:space-between"><div><div class="small">訂單編號</div><h2 style="font-size:24px">${esc(o.orderNo)}</h2></div>
+        <span class="inline"><button class="btn sm" data-copy="${esc(o.orderNo)}">複製編號</button><span class="pill s-${esc(o.status)}">${esc(STATUS[o.status])}</span></span></div>
+        ${o.status !== 'cancelled' ? `<div class="steps">${['待匯款', '已入帳', '已出貨', '已完成'].map((t, i) => `<div class="${i <= idx ? 'on' : ''}">${t}</div>`).join('')}</div>` : `<div class="msg bad">此訂單已取消${o.cancelReason ? `：${esc(o.cancelReason)}` : ''}</div>`}
+        ${o.tracking ? `<div class="msg ok">物流單號：${esc(o.tracking)}</div>` : ''}</div>
+      ${pend ? `<div class="card" style="margin-bottom:16px"><h3 style="font-size:18px;margin-bottom:10px">銀行匯款資訊</h3><div class="bank">
+        <div class="li"><span>銀行</span><b>${esc(b.name)}（${esc(b.code)}）${esc(b.branch)}</b></div>
+        <div class="li"><span>帳號</span><span class="inline"><b style="font-size:19px">${esc(b.account)}</b><button class="btn sm" data-copy="${esc(b.account)}">複製</button></span></div>
+        <div class="li"><span>戶名</span><b>${esc(b.holder)}</b></div>
+        <div class="li"><span>應匯金額</span><b class="total" style="font-size:22px">${nt(o.total)}</b></div>
+        <div class="li"><span>匯款期限</span><b ${overdue ? 'style="color:var(--berry)"' : ''}>${esc(fmtT(o.deadline))} 前${overdue ? '（已逾期）' : ''}</b></div></div></div>
+      <div class="card" style="margin-bottom:16px" id="remitBox"><h3 style="font-size:18px;margin-bottom:10px">匯款完成後，請回報</h3>
+        ${o.remit ? `<div class="msg ok">已回報：帳號末 5 碼 ${esc(o.remit.last5)}，匯款日期 ${esc(o.remit.date)}。店家確認入帳後會更新狀態。</div>` : ''}
+        <div class="row2" style="margin-top:10px"><div class="f"><label for="rmL5">匯款帳號末 5 碼</label><input type="text" id="rmL5" maxlength="5" inputmode="numeric" value="${esc(o.remit?.last5 || '')}"></div>
+        <div class="f"><label for="rmDate">匯款日期</label><input type="date" id="rmDate" max="${tpDate()}" value="${esc(o.remit?.date || tpDate())}"></div>
+        <div class="f"><label for="rmAmt">匯款金額</label><input type="number" id="rmAmt" value="${esc(o.remit?.amount ?? o.total)}"></div></div>
+        <button class="btn p" id="rmBtn" type="button">${o.remit ? '更新匯款資訊' : '送出匯款資訊'}</button><div id="rmMsg"></div></div>` : ''}
+    </div>
+    <aside><div class="tagcard"><h3 style="font-size:17px;margin-bottom:8px">訂單明細</h3>
+      ${(o.items || []).map((i) => `<div class="li"><span>${esc(i.name)} × ${esc(i.qty)}</span><span>${nt(i.price * i.qty)}</span></div>`).join('')}
+      <div class="hr"></div><div class="li"><span>商品小計</span><span>${nt(o.subtotal)}</span></div>
+      ${o.discount ? `<div class="li"><span>優惠（${esc(o.coupon)}）</span><span>−${nt(o.discount)}</span></div>` : ''}
+      <div class="li"><span>運費</span><span>${nt(o.shipping)}</span></div>${o.cold ? `<div class="li"><span>冷藏寄送</span><span>${nt(o.coldFee)}</span></div>` : ''}
+      <div class="li"><span>應付金額</span><span class="total" style="font-size:24px">${nt(o.total)}</span></div>
+      <div class="hr"></div><p class="small" style="margin:0">期望 ${esc(o.date)} 到貨｜${esc(o.city)}｜${o.cold ? '冷藏' : '常溫'}</p></div>
+      <div class="card" style="margin-top:16px"><h3 style="font-size:16px;margin-bottom:6px">接下來的流程</h3><ol class="small" style="padding-left:18px;margin:0;line-height:1.9">
+        <li>在期限內匯入應匯金額（逾期可能被取消）</li><li>回到這裡填寫帳號末 5 碼與日期</li><li>店家確認入帳後，依期望到貨日新鮮製作</li><li>出貨後會更新物流單號；收到請立即冷藏，24 小時內享用最佳</li></ol></div></aside></div>`;
+  const rb = $('#rmBtn'); if (rb) rb.onclick = () => reportRemit(o);
+}
+async function reportRemit(o) {
+  const l5 = $('#rmL5').value.trim(), d = $('#rmDate').value, amt = $('#rmAmt').value === '' ? null : Math.round(Number($('#rmAmt').value));
+  const m = (t, s) => { $('#rmMsg').innerHTML = `<div class="msg ${t}">${esc(s)}</div>`; };
+  if (!/^\d{5}$/.test(l5)) return m('bad', '請輸入 5 碼數字');
+  if (!d || d > tpDate()) return m('bad', '匯款日期不可晚於今天');
+  try { await api.update(`orders/${o.token || o.id}`, { remit: { last5: l5, date: d, amount: amt, at: api.serverTime() } }); document.activeElement?.blur(); m('ok', '已收到您的匯款資訊，店家將盡快對帳'); }
+  catch { m('bad', '無法送出，此訂單可能已確認入帳或已取消'); }
+}
+async function lookup() {
+  const no = $('#lkNo').value.trim().toUpperCase(), ph = normPhone($('#lkPhone').value);
+  const m = (s) => { $('#lkMsg').innerHTML = s ? `<div class="msg bad">${esc(s)}</div>` : ''; };
+  if (!/^SB\d{6}-[A-Z0-9]{6}$/.test(no)) return m('訂單編號格式如 SB261128-XXXXXX');
+  if (!/^09\d{8}$/.test(ph)) return m('請輸入 09 開頭 10 碼手機');
+  try { const r = await api.get(`lookup/${await sha256(no + '|' + ph)}`); if (!r?.token) return m('查無訂單，請確認訂單編號與手機'); m(); justCreated = false; location.hash = 'o=' + r.token; }
+  catch { m('暫時無法查詢，請稍後再試'); }
+}
+
+/* ---------- 導覽 ---------- */
+function route() {
+  const h = location.hash.slice(1);
+  const token = h.startsWith('o=') ? h.slice(2) : null;
+  const v = token ? 'order' : h === 'lookup' ? 'lookup' : 'shop';
+  ['shop', 'lookup', 'order'].forEach((x) => $('#v-' + x).classList.toggle('hidden', x !== v));
+  $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.h === (v === 'order' ? 'lookup' : v)));
+  $('#mbar').style.display = v === 'shop' ? '' : 'none';
+  if (orderUnsub) { orderUnsub(); orderUnsub = null; }
+  if (token && api) {
+    $('#orderView').innerHTML = '<div class="card empty">載入訂單中…</div>';
+    orderUnsub = api.watchDoc(`orders/${token}`, (o) => showOrder(o), () => showOrder(null));
+  }
+  if (v === 'shop') window.scrollTo(0, 0);
+}
+
+/* ---------- 事件 ---------- */
+$('#prods').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  const p = S.products.find((x) => x.id === b.dataset.id); const st = stockOf(p);
+  const max = Math.min(S.maxQty, st ?? Infinity), before = cart[p.id] || 0;
+  cart[p.id] = Math.max(0, Math.min(max, before + Number(b.dataset.d)));
+  if (Number(b.dataset.d) > 0 && before === cart[p.id] && before > 0) toast(st != null && st <= S.maxQty ? `庫存只剩 ${st} 束` : `每款最多 ${S.maxQty} 束`);
+  renderProducts(); renderSummary();
+});
+$('#cpApply').onclick = applyCoupon;
+$('#cpCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCoupon(); } });
+$('#cpRemove').onclick = removeCoupon;
+$('#same').onchange = () => $('#recBox').classList.toggle('hidden', $('#same').checked);
+$('#cold').onchange = () => { $('#coldWarn').classList.toggle('hidden', $('#cold').checked); renderSummary(); };
+$('#bPhone').addEventListener('change', async () => { if (applied) { try { applied = await fetchCoupon(applied.code); } catch {} renderSummary(); } });
+$('#orderForm').addEventListener('submit', (e) => e.preventDefault());
+$('#submitBtn').onclick = askSubmit; $('#mSubmit').onclick = askSubmit; $('#lkBtn').onclick = lookup;
+document.addEventListener('click', async (e) => {
+  const cp = e.target.closest('[data-copy]'); if (!cp) return;
+  try { await navigator.clipboard.writeText(cp.dataset.copy); toast('已複製'); } catch { toast('請長按文字複製'); }
+});
+window.addEventListener('hashchange', route);
+
+/* ---------- 啟動 ---------- */
+refresh(); route();
+const banner = (t) => { $('#banner').textContent = t; $('#banner').classList.toggle('hidden', !t); };
+try {
+  api = await createApi();
+  const timer = setTimeout(() => banner('網路連線較慢，資料讀取中…'), 8000);
+  api.watchDoc('config/shop', (d) => { clearTimeout(timer); S = mergeConfig(d); ready = !!(d && d.prices); banner(ready ? '' : '店家正在準備商品資料，暫時還不能下單，請稍後再來。'); refresh(); }, () => { clearTimeout(timer); banner('暫時無法讀取商品資料，請稍後重新整理。'); });
+  api.watchCol('stock', (rows) => { stock = Object.fromEntries(rows.map((r) => [r.id, r.qty])); renderProducts(); renderSummary(); }, () => {});
+  route();
+} catch (e) {
+  banner(e.code === 'not-configured' ? '網站尚未完成設定（firebase-config.js），目前僅供預覽，無法下單。' : '無法連線，請檢查網路後重新整理。');
+}
+</script>
+</body>
+</html>

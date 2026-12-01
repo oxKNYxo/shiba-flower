@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>柴日花室｜後台管理</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍓</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="adm">
+<div id="defs"></div>
+<header class="top"><div class="in">
+  <div class="brand"><svg width="26" height="30" viewBox="0 0 40 46"><use href="#berry"/></svg><span>柴日花室 後台</span></div>
+  <nav class="nav hidden" id="nav">
+    <a href="#dash" data-t="dash">儀表板</a><a href="#orders" data-t="orders">訂單</a><a href="#coupons" data-t="coupons">優惠代碼</a><a href="#settings" data-t="settings">商品與設定</a><a href="#accounts" data-t="accounts" class="owner-only">帳號</a>
+  </nav>
+  <span class="role hidden" id="roleLbl"></span>
+  <button class="btn sm hidden" id="logoutBtn" type="button">登出</button>
+</div></header>
+
+<main class="wrap">
+  <div id="banner" class="banner hidden"></div>
+
+  <!-- 登入 -->
+  <section id="v-login" class="hidden"><div class="card login">
+    <h1 style="font-size:28px;margin-bottom:6px">後台登入</h1><p class="small" style="margin-top:0">請用店家建立的帳號登入</p>
+    <div class="f"><label for="lgEmail">電子信箱</label><input type="email" id="lgEmail" autocomplete="username"></div>
+    <div class="f"><label for="lgPw">密碼</label><input type="password" id="lgPw" autocomplete="current-password" style="width:100%;min-height:44px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px"></div>
+    <div class="inline"><button class="btn p" id="lgBtn" type="button">登入</button><button class="btn sm" id="lgReset" type="button">忘記密碼</button></div>
+    <div id="lgMsg"></div>
+  </div></section>
+
+  <!-- 無權限 -->
+  <section id="v-noauth" class="hidden"><div class="card login" style="text-align:center">
+    <h1 style="font-size:26px;margin-bottom:8px">這個帳號還沒有後台權限</h1>
+    <p class="small" style="font-size:15px">請把下面這串「使用者 ID」傳給老闆，由老闆在後台「帳號」頁加入你。</p>
+    <p><code id="myUid" style="font-size:15px"></code></p><button class="btn sm" id="copyUid" type="button">複製 ID</button>
+  </div></section>
+
+  <!-- 未設定 -->
+  <section id="v-setup" class="hidden"><div class="card setup">
+    <h1 style="font-size:26px;margin-bottom:8px">網站尚未連上 Firebase</h1>
+    <p>請依照 README.md「一、設定 Firebase」把設定值貼進 <code>firebase-config.js</code>，推上 GitHub 等 Cloudflare 部署完成後重新整理本頁。</p>
+  </div></section>
+
+  <!-- 後台 -->
+  <section id="v-admin" class="hidden">
+    <div class="inline" style="justify-content:space-between;margin-bottom:16px"><h1 style="font-size:clamp(26px,3.5vw,36px);font-weight:900" id="pageTitle">後台管理</h1>
+      <a class="small" href="./" target="_blank" rel="noopener">開啟顧客訂購網頁 ↗</a></div>
+
+    <div id="t-dash">
+      <div class="card inline" style="margin-bottom:16px;padding:14px">
+        <div class="inline" id="presets"><button class="btn sm" data-p="today">今日</button><button class="btn sm" data-p="week">本週</button><button class="btn sm" data-p="month">本月</button><button class="btn sm p" data-p="30">近30天</button></div>
+        <div class="inline"><input type="date" id="dFrom" style="width:160px"><span>～</span><input type="date" id="dTo" style="width:160px"></div>
+        <div class="inline" id="gran"><button class="btn sm p" data-g="day">日</button><button class="btn sm" data-g="week">週</button><button class="btn sm" data-g="month">月</button></div>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="charts">
+        <div class="card"><h3 style="font-size:17px">營收與訂單趨勢</h3><div class="fig"><svg id="trend"></svg></div>
+          <div class="legend"><span><i style="background:var(--berry)"></i>訂單總額</span><span><i style="background:var(--leaf)"></i>已入帳</span><span><i style="background:var(--paper2)"></i>訂單數（柱）</span></div></div>
+        <div class="card"><h3 style="font-size:17px;margin-bottom:10px">款式銷售（束數）</h3><div class="bars" id="prodBars"></div>
+          <h3 style="font-size:17px;margin:18px 0 10px">配送地區</h3><div class="bars" id="regionBars"></div></div>
+      </div>
+      <div class="charts" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
+        <div class="card"><h3 style="font-size:17px">KOL 代碼營收占比</h3><div class="fig" style="min-height:240px"><svg id="donut"></svg></div><div class="legend" id="donutLg"></div></div>
+        <div class="card"><h3 style="font-size:17px;margin-bottom:6px">KOL 優惠代碼成效</h3>
+          <table class="stack"><thead><tr><th>KOL</th><th>代碼</th><th class="n">使用次數</th><th class="n">帶來訂單總額</th><th class="n">折扣成本</th><th class="n">平均客單</th></tr></thead><tbody id="kolBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <div id="t-orders" class="hidden"><div class="card">
+      <div class="filters">
+        <div class="wide"><label for="oQ">搜尋</label><input type="text" id="oQ" placeholder="訂單編號／姓名／手機／信箱／代碼／末5碼"></div>
+        <div><label for="oSt">狀態</label><select id="oSt"></select></div>
+        <div><label for="oProd">款式</label><select id="oProd"></select></div>
+        <div><label for="oFrom">下單日起</label><input type="date" id="oFrom"></div>
+        <div><label for="oTo">下單日迄</label><input type="date" id="oTo"></div>
+        <div class="inline"><label class="chk" style="padding:0"><input type="checkbox" id="oRep">只看待對帳</label></div>
+      </div>
+      <div class="inline" style="justify-content:space-between;margin-bottom:8px"><span class="small" id="oCount"></span>
+        <span class="inline"><button class="btn sm" id="cancelOverdue" type="button">取消逾期未匯款</button><button class="btn sm" id="exportCsv" type="button">匯出 CSV</button></span></div>
+      <table class="stack"><thead><tr><th>訂單編號</th><th>狀態</th><th>下單時間</th><th>期望到貨</th><th>商品</th><th>訂購人</th><th>縣市</th><th>代碼</th><th class="n">金額</th></tr></thead><tbody id="oBody"></tbody></table>
+    </div></div>
+
+    <div id="t-coupons" class="hidden"><div class="card">
+      <div class="inline" style="justify-content:space-between;margin-bottom:8px"><h3 style="font-size:18px">優惠代碼</h3><button class="btn p sm owner-only" id="cpNew" type="button">＋ 新增代碼</button></div>
+      <div class="scroll"><table class="stack"><thead><tr><th>代碼</th><th>KOL</th><th>折扣</th><th>期間</th><th class="n">已用／上限</th><th class="n">單人上限</th><th class="n">帶來營收</th><th>狀態</th><th></th></tr></thead><tbody id="cpBody"></tbody></table></div>
+    </div></div>
+
+    <div id="t-settings" class="hidden">
+      <p class="small" id="setNote"></p>
+      <div class="card" style="margin-bottom:16px"><div class="inline" style="justify-content:space-between;margin-bottom:10px"><h3 style="font-size:18px">商品管理</h3><button type="button" class="btn p sm owner-only" id="addProd">＋ 新增商品</button></div>
+        <div id="setProds" class="pcards"></div></div>
+      <div class="row2" style="gap:16px">
+        <div class="card"><h3 style="font-size:18px;margin-bottom:10px">運費與冷藏</h3>
+          <div class="f"><label for="sBase">基本運費</label><input type="number" id="sBase" min="0"></div>
+          <div class="f"><label for="sCold">冷藏加價（每箱）</label><input type="number" id="sCold" min="0"></div>
+          <div class="f"><label for="sBox">每箱可裝幾束（0＝不論數量只收一次）</label><input type="number" id="sBox" min="0"></div>
+          <div class="f"><label for="sFree">免基本運費門檻（空白＝不提供）</label><input type="number" id="sFree" min="0"></div></div>
+        <div class="card"><h3 style="font-size:18px;margin-bottom:10px">匯款帳號</h3>
+          <div class="f"><label for="kName">銀行名稱</label><input type="text" id="kName"></div>
+          <div class="f"><label for="kCode">銀行代碼（3 碼）</label><input type="text" id="kCode" maxlength="3" inputmode="numeric"></div>
+          <div class="f"><label for="kBranch">分行</label><input type="text" id="kBranch"></div>
+          <div class="f"><label for="kAcc">帳號</label><input type="text" id="kAcc" inputmode="numeric"></div>
+          <div class="f"><label for="kHolder">戶名</label><input type="text" id="kHolder"></div></div>
+        <div class="card"><h3 style="font-size:18px;margin-bottom:10px">付款與配送</h3>
+          <div class="f"><label for="sHrs">下單後幾小時內需匯款</label><input type="number" id="sHrs" min="1" max="168"></div>
+          <div class="f"><label for="sMin">最早幾天後到貨</label><input type="number" id="sMin" min="0" max="30"></div>
+          <div class="f"><label for="sMax">最晚幾天內</label><input type="number" id="sMax" min="1" max="180"></div>
+          <div class="f"><label for="sMaxQ">每款最多可訂幾束</label><input type="number" id="sMaxQ" min="1" max="100"></div>
+          <label>不配送的星期</label><div class="inline" id="sWeek"></div></div>
+      </div>
+      <div class="inline" style="margin-top:16px"><button class="btn p owner-only" id="saveSet" type="button">儲存所有設定</button><span id="setMsg" class="small"></span></div>
+    </div>
+
+    <div id="t-accounts" class="hidden"><div class="card" style="max-width:760px">
+      <h3 style="font-size:18px;margin-bottom:6px">後台帳號</h3>
+      <p class="small" style="margin-top:0">新增人員：先在 Firebase 控制台「Authentication → 使用者」建立對方的信箱與密碼，請對方登入一次後，把畫面上顯示的「使用者 ID」傳給你，再填到下面。</p>
+      <table class="stack"><thead><tr><th>名稱</th><th>角色</th><th>使用者 ID</th><th></th></tr></thead><tbody id="acBody"></tbody></table>
+      <div class="row2" style="margin-top:14px">
+        <div class="f"><label for="acUid">使用者 ID</label><input type="text" id="acUid" maxlength="128"></div>
+        <div class="f"><label for="acName">名稱</label><input type="text" id="acName" maxlength="30" placeholder="例：小美"></div>
+        <div class="f"><label for="acRole">角色</label><select id="acRole"><option value="staff">營業人員（處理訂單）</option><option value="owner">老闆（全部權限）</option></select></div>
+      </div>
+      <button class="btn p" id="acAdd" type="button">加入</button><div id="acMsg"></div>
+    </div></div>
+  </section>
+</main>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script type="module">
+import {
+  createApi, $, $$, esc, nt, tpDate, fmtT, toDate, addDays, wday, toast, STATUS, mergeConfig, describe,
+  okId, loadImage, rememberImage, hydrateImages, BERRY_DEFS, bouquet, randomToken,
+} from './js/core.js';
+
+$('#defs').innerHTML = BERRY_DEFS;
+let api = null, S = mergeConfig(null), cfgRaw = null, orders = [], coupons = [], stock = {}, admins = [];
+const me = { uid: null, role: null, name: '' };
+const isOwner = () => me.role === 'owner';
+const NEXT = { pending_payment: ['paid', 'cancelled'], paid: ['shipped', 'cancelled'], shipped: ['completed'], completed: [], cancelled: [] };
+const ACT = { paid: '確認已入帳', shipped: '標記已出貨', completed: '標記已完成', cancelled: '取消訂單' };
+const ms = (v) => (toDate(v)?.getTime() || 0);
+
+/* ======================= 對話框 ======================= */
+const dlg = $('#dlg');
+const openDlg = (html) => { $('#dlgBody').innerHTML = html; if (!dlg.open) dlg.showModal(); };
+const closeDlg = () => { if (dlg.open) dlg.close(); };
+dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) closeDlg(); });
+
+/* ======================= 儀表板 ======================= */
+let range = { from: addDays(tpDate(), -29), to: tpDate() }, gran = 'day', trendData = [], donutData = [];
+const inRange = (o) => { const d = tpDate(o.createdAt || new Date()); return d >= range.from && d <= range.to; };
+const paidSt = (s) => s === 'paid' || s === 'shipped' || s === 'completed';
+function bucketOf(d) { if (gran === 'month') return d.slice(0, 7) + '-01'; if (gran === 'week') return addDays(d, -((wday(d) + 6) % 7)); return d; }
+function bars(sel, data, fmt, color) {
+  const max = Math.max(1, ...data.map((d) => d.v));
+  $(sel).innerHTML = data.length ? data.map((d) => `<div class="b"><span>${esc(d.name)}</span><span class="t"><i style="width:${d.v / max * 100}%;${color ? `background:${color}` : ''}"></i></span><span class="v">${esc(fmt(d.v))}</span></div>`).join('') : '<div class="small">區間內尚無資料</div>';
+}
+function renderDash() {
+  const all = orders.filter(inRange), live = all.filter((o) => o.status !== 'cancelled');
+  const sum = (a, f) => a.reduce((s, o) => s + (Number(f(o)) || 0), 0);
+  const gross = sum(live, (o) => o.total), paid = sum(all.filter((o) => paidSt(o.status)), (o) => o.total);
+  const pend = all.filter((o) => o.status === 'pending_payment'), rec = pend.filter((o) => o.remit);
+  const k = [['訂單總額（不含取消）', nt(gross)], ['已入帳營收', nt(paid)], ['訂單數', live.length], ['客單價', nt(live.length ? gross / live.length : 0)], ['待匯款／待對帳', `${pend.length}／${rec.length}`], ['優惠折抵總額', nt(sum(live, (o) => o.discount))]];
+  $('#kpis').innerHTML = k.map(([t, v]) => `<div class="kpi"><div>${t}</div><strong>${esc(v)}</strong></div>`).join('');
+  const keys = []; let c = bucketOf(range.from); const end = bucketOf(range.to);
+  while (c <= end && keys.length < 800) { keys.push(c); c = gran === 'month' ? (() => { const [y, m] = c.split('-').map(Number); return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10); })() : addDays(c, gran === 'week' ? 7 : 1); }
+  const T = keys.map((k) => ({ k, amt: 0, paid: 0, n: 0 })), map = Object.fromEntries(T.map((t) => [t.k, t]));
+  for (const o of live) { const t = map[bucketOf(tpDate(o.createdAt))]; if (t) { t.amt += o.total; t.n++; if (paidSt(o.status)) t.paid += o.total; } }
+  trendData = T; drawTrend();
+  const names = new Map(S.products.map((p) => [p.id, p.name]));
+  live.forEach((o) => (o.items || []).forEach((i) => { if (!names.has(i.id)) names.set(i.id, i.name); }));
+  bars('#prodBars', [...names].map(([id, name]) => ({ name, v: sum(live, (o) => (o.items || []).filter((i) => i.id === id).reduce((s, i) => s + i.qty, 0)) })), (v) => `${v} 束`);
+  const rg = {}; live.forEach((o) => { rg[o.city] = (rg[o.city] || 0) + 1; });
+  bars('#regionBars', Object.entries(rg).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, v]) => ({ name, v })), (v) => `${v} 筆`, 'var(--leaf)');
+  const rows = coupons.map((cp) => { const os = live.filter((o) => o.coupon === cp.code); return { kol: cp.kol || '（未綁定KOL）', code: cp.code, n: os.length, amt: sum(os, (o) => o.total), dis: sum(os, (o) => o.discount) }; });
+  const nat = live.filter((o) => !o.coupon); rows.push({ kol: '自然流量', code: '（無代碼）', n: nat.length, amt: sum(nat, (o) => o.total), dis: 0 });
+  rows.sort((a, b) => b.amt - a.amt);
+  $('#kolBody').innerHTML = rows.map((r) => `<tr><td>${esc(r.kol)}</td><td>${esc(r.code)}</td><td class="n">${r.n}</td><td class="n">${nt(r.amt)}</td><td class="n">${nt(r.dis)}</td><td class="n">${r.n ? nt(r.amt / r.n) : '—'}</td></tr>`).join('');
+  donutData = rows.filter((r) => r.amt > 0); drawDonut();
+}
+const PAL = ['#d4234f', '#f283a0', '#2f7d4f', '#7cc59a', '#b7791f', '#8a5cc7', '#4a8fd8', '#9a8a8e'];
+function drawTrend() {
+  const s = $('#trend'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const L = 56, R = 36, Tp = 14, B = 30, w = W - L - R, h = H - Tp - B, n = trendData.length;
+  const maxA = Math.max(1000, ...trendData.map((t) => t.amt)), maxN = Math.max(2, ...trendData.map((t) => t.n));
+  const x = (i) => L + (n <= 1 ? w / 2 : i * w / (n - 1)), yA = (v) => Tp + h - v / maxA * h, bw = Math.max(2, Math.min(18, w / n * 0.6));
+  let g = [0, .25, .5, .75, 1].map((f) => f * maxA).map((v) => `<line x1="${L}" x2="${W - R}" y1="${yA(v)}" y2="${yA(v)}" stroke="var(--line)"/>${W > 520 ? `<text x="${L - 8}" y="${yA(v) + 4}" text-anchor="end" font-size="11" fill="var(--soft)">${v >= 1000 ? Math.round(v / 100) / 10 + 'k' : Math.round(v)}</text>` : ''}`).join('');
+  g += trendData.map((t, i) => `<rect x="${x(i) - bw / 2}" y="${Tp + h - t.n / maxN * h * 0.45}" width="${bw}" height="${t.n / maxN * h * 0.45}" rx="3" fill="var(--paper2)"><title>${esc(t.k)} ${t.n} 筆</title></rect>`).join('');
+  const line = (f, col) => `<polyline fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" points="${trendData.map((t, i) => `${x(i)},${yA(f(t))}`).join(' ')}"/>`;
+  g += line((t) => t.amt, 'var(--berry)') + line((t) => t.paid, 'var(--leaf)');
+  const step = Math.ceil(n / Math.max(2, Math.floor(w / 70)));
+  g += trendData.map((t, i) => ((i % step === 0 && n - 1 - i >= step / 2) || i === n - 1 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--soft)">${esc(gran === 'month' ? t.k.slice(0, 7) : t.k.slice(5))}</text>` : '')).join('');
+  s.innerHTML = g;
+}
+function drawDonut() {
+  const s = $('#donut'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const tot = donutData.reduce((a, d) => a + d.amt, 0), r = Math.min(W, H) / 2 - 10, cx = W / 2, cy = H / 2;
+  if (!tot) { s.innerHTML = `<text x="${cx}" y="${cy}" text-anchor="middle" fill="var(--soft)" font-size="14">區間內尚無資料</text>`; $('#donutLg').innerHTML = ''; return; }
+  let a0 = -Math.PI / 2, g = '';
+  donutData.forEach((d, i) => {
+    const a1 = a0 + d.amt / tot * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0, p = (a, rr) => `${cx + rr * Math.cos(a)},${cy + rr * Math.sin(a)}`;
+    g += donutData.length === 1 ? `<circle cx="${cx}" cy="${cy}" r="${r * 0.78}" fill="none" stroke="${PAL[i % 8]}" stroke-width="${r * 0.44}"/>` : `<path d="M${p(a0, r)} A${r},${r} 0 ${big} 1 ${p(a1, r)} L${p(a1, r * 0.56)} A${r * 0.56},${r * 0.56} 0 ${big} 0 ${p(a0, r * 0.56)}Z" fill="${PAL[i % 8]}"/>`; a0 = a1;
+  });
+  s.innerHTML = g + `<text x="${cx}" y="${cy + 6}" text-anchor="middle" font-size="16" font-weight="700" fill="var(--ink)">${esc(nt(tot))}</text>`;
+  $('#donutLg').innerHTML = donutData.map((d, i) => `<span><i style="background:${PAL[i % 8]}"></i>${esc(d.kol)}｜${esc(d.code)} ${Math.round(d.amt / tot * 100)}%</span>`).join('');
+}
+new ResizeObserver(() => { drawTrend(); drawDonut(); }).observe($('#trend'));
+new ResizeObserver(() => drawDonut()).observe($('#donut'));
+
+/* ======================= 訂單 ======================= */
+function filtered() {
+  const q = $('#oQ').value.trim().toLowerCase(), st = $('#oSt').value, pr = $('#oProd').value, f = $('#oFrom').value, t = $('#oTo').value, rep = $('#oRep').checked;
+  return orders.filter((o) => {
+    if (st && o.status !== st) return false; if (rep && !(o.status === 'pending_payment' && o.remit)) return false;
+    if (pr && !(o.items || []).some((i) => i.id === pr)) return false;
+    const d = tpDate(o.createdAt || new Date()); if (f && d < f) return false; if (t && d > t) return false;
+    if (q) { const hay = [o.orderNo, o.buyer?.name, o.buyer?.phone, o.buyer?.email, o.coupon, o.remit?.last5, o.recipient?.name].join(' ').toLowerCase(); if (!hay.includes(q.replace(/[\s-]/g, '')) && !hay.includes(q)) return false; }
+    return true;
+  }).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+}
+const overdueOf = (o) => o.status === 'pending_payment' && !o.remit && Date.now() > ms(o.deadline);
+function renderOrders() {
+  const list = filtered();
+  $('#oCount').textContent = `共 ${list.length} 筆`;
+  $('#oBody').innerHTML = list.map((o) => `<tr class="click" data-tk="${esc(o.id)}"><td><b>${esc(o.orderNo)}</b></td>
+    <td><span class="pill s-${esc(o.status)}">${esc(STATUS[o.status])}</span>${o.status === 'pending_payment' && o.remit ? ' <span class="pill s-paid">待對帳</span>' : ''}${overdueOf(o) ? ' <span class="pill s-cancelled">逾期</span>' : ''}</td>
+    <td>${esc(fmtT(o.createdAt))}</td><td>${esc(o.date)}</td><td>${esc((o.items || []).map((i) => i.name + '×' + i.qty).join('、'))}${o.cold ? ' ❄' : ''}</td>
+    <td>${esc(o.buyer?.name)}</td><td>${esc(o.city)}</td><td>${esc(o.coupon || '')}</td><td class="n">${nt(o.total)}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">沒有符合的訂單</td></tr>';
+}
+function orderDetail(tk) {
+  const o = orders.find((x) => x.id === tk); if (!o) return;
+  const expect = (o.items || []).reduce((s, i) => s + (S.products.find((p) => p.id === i.id)?.price ?? i.price) * i.qty, 0);
+  const warn = expect !== o.subtotal ? `<div class="msg warn">商品小計 ${nt(o.subtotal)} 與目前價目表計算 ${nt(expect)} 不同（多半是下單後調過價），請核對。</div>` : '';
+  const mism = o.remit?.amount && o.remit.amount !== o.total ? ' <span class="pill s-pending_payment">金額與應付不符</span>' : '';
+  openDlg(`<div class="inline" style="justify-content:space-between"><h2 style="margin:0">${esc(o.orderNo)}</h2><span class="pill s-${esc(o.status)}">${esc(STATUS[o.status])}</span></div>
+    ${o.status === 'pending_payment' ? `<div class="msg ${o.remit ? 'ok' : 'warn'}">${o.remit ? `顧客已回報匯款：末 5 碼 <b>${esc(o.remit.last5)}</b>、${esc(o.remit.date)}、${nt(o.remit.amount)}${mism}<br><span class="small">請核對網銀入帳後按「確認已入帳」</span>` : `尚未回報匯款｜期限 ${esc(fmtT(o.deadline))}`}</div>` : ''}${warn}
+    <dl class="kv"><dt>應付金額</dt><dd><b>${nt(o.total)}</b> <span class="small">（小計 ${nt(o.subtotal)} − 折扣 ${nt(o.discount)} ＋ 運費 ${nt(o.shipping)} ＋ 冷藏 ${nt(o.coldFee)}）</span></dd>
+    <dt>商品</dt><dd>${(o.items || []).map((i) => `${esc(i.name)} × ${esc(i.qty)}`).join('<br>')}</dd>
+    <dt>優惠代碼</dt><dd>${o.coupon ? `${esc(o.coupon)}${o.kol ? `（${esc(o.kol)}）` : ''}` : '—'}</dd>
+    <dt>訂購人</dt><dd>${esc(o.buyer?.name)}｜${esc(o.buyer?.phone)}｜${esc(o.buyer?.email)}</dd>
+    <dt>收件人</dt><dd>${esc(o.recipient?.name)}｜${esc(o.recipient?.phone)}</dd>
+    <dt>地址</dt><dd>${esc(o.city)}${esc(o.address)} <button class="btn sm" data-copy="${esc((o.city || '') + (o.address || ''))}">複製</button></dd>
+    <dt>期望到貨</dt><dd>${esc(o.date)}｜${o.cold ? '❄ 冷藏' : '常溫'}</dd><dt>顧客備註</dt><dd>${esc(o.note) || '—'}</dd>
+    <dt>物流單號</dt><dd>${esc(o.tracking) || '—'}</dd>${o.cancelReason ? `<dt>取消原因</dt><dd>${esc(o.cancelReason)}</dd>` : ''}
+    <dt>處理紀錄</dt><dd class="small">${(o.history || []).map((h) => `${esc(fmtT(h.at))} ${h.from ? `${esc(STATUS[h.from])} → ` : '下單 '}${esc(STATUS[h.to])}${h.by ? `（${esc(h.by)}）` : ''}${h.note ? `｜${esc(h.note)}` : ''}`).join('<br>')}</dd></dl>
+    <div class="f"><label for="adNote">內部備註</label><textarea id="adNote">${esc(o.adminNote || '')}</textarea></div>
+    ${NEXT[o.status].includes('shipped') ? `<div class="f"><label for="adTrack">物流單號</label><input type="text" id="adTrack" value="${esc(o.tracking || '')}"></div>` : ''}
+    ${NEXT[o.status].includes('cancelled') ? `<div class="f"><label for="adReason">取消原因（取消時必填）</label><input type="text" id="adReason" placeholder="例：顧客要求取消／逾期未匯款"></div>` : ''}
+    <div class="inline" style="justify-content:flex-end;margin-top:6px"><button class="btn" data-close>關閉</button><button class="btn" id="adSave">儲存備註</button>
+    ${NEXT[o.status].map((s) => `<button class="btn ${s === 'cancelled' ? 'd' : 'p'}" data-to="${s}">${ACT[s]}</button>`).join('')}</div>`);
+  $('#adSave').onclick = async () => { try { await api.update(`orders/${o.id}`, { adminNote: $('#adNote').value.trim() }); toast('備註已儲存'); } catch { toast('儲存失敗'); } };
+  $$('#dlgBody [data-to]').forEach((b) => { b.onclick = () => changeStatus(o, b.dataset.to); });
+}
+/** 取消訂單時：回補庫存、釋放優惠代碼名額 */
+async function releaseFor(o) {
+  const ops = [];
+  for (const i of o.items || []) { const p = S.products.find((x) => x.id === i.id); if (p?.trackStock && stock[p.id] != null) ops.push({ type: 'update', path: `stock/${p.id}`, data: { qty: api.inc(i.qty) } }); }
+  if (ops.length) await api.batch(ops).catch(() => toast('庫存回補失敗，請到「商品與設定」手動調整'));
+  if (o.coupon) {
+    await api.update(`coupons/${o.coupon}`, { used: api.inc(-1) }).catch(() => {});
+    if (o.couponUse) await api.update(`couponUses/${o.couponUse}`, { count: api.inc(-1) }).catch(() => {});
+  }
+}
+async function changeStatus(o, to, reasonArg) {
+  const reason = reasonArg ?? $('#adReason')?.value.trim(), track = $('#adTrack')?.value.trim();
+  if (to === 'cancelled' && !reason) return toast('請填寫取消原因');
+  const patch = { status: to, history: [...(o.history || []), { at: new Date().toISOString(), by: me.name || '', from: o.status, to, note: to === 'shipped' ? (track ? '單號 ' + track : '') : to === 'cancelled' ? reason : '' }] };
+  const note = $('#adNote')?.value.trim(); if (note != null && !reasonArg) patch.adminNote = note;
+  if (to === 'shipped' && track) patch.tracking = track;
+  if (to === 'cancelled') patch.cancelReason = reason;
+  try { await api.update(`orders/${o.id}`, patch); } catch { return toast('更新失敗，可能沒有權限'); }
+  if (to === 'cancelled') await releaseFor(o);
+  if (!reasonArg) { toast(`已更新為「${STATUS[to]}」`); closeDlg(); }
+}
+async function cancelOverdue() {
+  const list = orders.filter(overdueOf);
+  if (!list.length) return toast('目前沒有逾期未匯款的訂單');
+  for (const o of list) await changeStatus(o, 'cancelled', '逾期未匯款');
+  toast(`已取消 ${list.length} 筆逾期訂單，庫存與代碼名額已釋放`);
+}
+function exportCsv() {
+  const head = ['訂單編號', '狀態', '下單時間', '期望到貨日', '商品', '訂購人', '電話', '信箱', '收件人', '收件人電話', '縣市', '地址', '冷藏', '小計', '折扣', '運費', '冷藏費', '應付金額', '優惠代碼', 'KOL', '匯款末五碼', '匯款日期', '物流單號', '備註', '內部備註'];
+  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const rows = filtered().map((o) => [o.orderNo, STATUS[o.status], fmtT(o.createdAt), o.date, (o.items || []).map((i) => i.name + '×' + i.qty).join('、'), o.buyer?.name, o.buyer?.phone, o.buyer?.email, o.recipient?.name, o.recipient?.phone, o.city, o.address, o.cold ? '是' : '否', o.subtotal, o.discount, o.shipping, o.coldFee, o.total, o.coupon, o.kol, o.remit?.last5, o.remit?.date, o.tracking, o.note, o.adminNote].map(cell).join(','));
+  const blob = new Blob(['﻿' + [head.join(','), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `柴日花室訂單_${tpDate()}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ======================= 優惠代碼 ======================= */
+function cpState(c) {
+  if (!c.active) return ['s-cancelled', '已失效']; if (c.end && Date.now() > ms(c.end)) return ['s-cancelled', '已過期'];
+  if (c.start && Date.now() < ms(c.start)) return ['s-paid', '尚未開始']; if (c.limit != null && (c.used || 0) >= c.limit) return ['s-pending_payment', '已用完']; return ['s-completed', '使用中'];
+}
+function renderCoupons() {
+  $('#cpBody').innerHTML = coupons.slice().sort((a, b) => a.code.localeCompare(b.code)).map((c) => {
+    const [cls, lb] = cpState(c), rev = orders.filter((o) => o.coupon === c.code && o.status !== 'cancelled').reduce((s, o) => s + o.total, 0);
+    return `<tr><td><b>${esc(c.code)}</b></td><td>${esc(c.kol || '')}</td><td>${esc(describe(c))}${c.min ? `<br><span class="small">滿 ${nt(c.min)}</span>` : ''}</td>
+      <td class="small">${c.start ? esc(fmtT(c.start)) : '即日起'} ～ ${c.end ? esc(fmtT(c.end)) : '無期限'}</td><td class="n">${c.used || 0} / ${c.limit ?? '∞'}</td><td class="n">${c.perPerson ?? '∞'}</td><td class="n">${nt(rev)}</td>
+      <td><span class="pill ${cls}">${lb}</span></td><td><span class="inline owner-only"><button class="btn sm" data-ecp="${esc(c.code)}">編輯</button>${c.active ? `<button class="btn sm d" data-off="${esc(c.code)}">失效</button>` : ''}</span></td></tr>`;
+  }).join('') || '<tr><td colspan="9" class="empty">還沒有優惠代碼</td></tr>';
+  gate();
+}
+function couponForm(c) {
+  const v = c || { type: 'amount', value: 100, perPerson: 1, active: true };
+  const dt = (s) => (s ? new Date(ms(s) + 8 * 36e5).toISOString().slice(0, 16) : '');
+  const dtStyle = 'width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:8px';
+  openDlg(`<h2>${c ? '編輯代碼' : '新增代碼'}</h2>
+    <div class="row2"><div class="f"><label for="fCode">代碼（英數，自動大寫）</label><input type="text" id="fCode" value="${esc(v.code || '')}" ${c ? 'disabled' : ''} style="text-transform:uppercase"></div>
+    <div class="f"><label for="fKol">合作 KOL（選填）</label><input type="text" id="fKol" value="${esc(v.kol || '')}" placeholder="例：小莓 @berry"></div>
+    <div class="f"><label for="fType">折扣類型</label><select id="fType"><option value="amount" ${v.type === 'amount' ? 'selected' : ''}>固定金額</option><option value="percent" ${v.type === 'percent' ? 'selected' : ''}>百分比</option></select></div>
+    <div class="f"><label for="fVal">折扣值（金額，或 % 例如 10＝打 9 折）</label><input type="number" id="fVal" min="1" value="${esc(v.value)}"></div>
+    <div class="f"><label for="fMax">百分比最高折抵（選填）</label><input type="number" id="fMax" min="1" value="${esc(v.max ?? '')}"></div>
+    <div class="f"><label for="fMin">商品低消（選填）</label><input type="number" id="fMin" min="0" value="${esc(v.min || '')}"></div>
+    <div class="f"><label for="fLim">總使用上限（空白＝不限）</label><input type="number" id="fLim" min="1" value="${esc(v.limit ?? '')}"></div>
+    <div class="f"><label for="fPer">單人上限（空白＝不限）</label><input type="number" id="fPer" min="1" value="${esc(v.perPerson ?? '')}"></div>
+    <div class="f"><label for="fStart">開始時間（選填）</label><input type="datetime-local" id="fStart" value="${dt(v.start)}" style="${dtStyle}"></div>
+    <div class="f"><label for="fEnd">結束時間（選填）</label><input type="datetime-local" id="fEnd" value="${dt(v.end)}" style="${dtStyle}"></div></div>
+    <label class="chk"><input type="checkbox" id="fAct" ${v.active ? 'checked' : ''}>啟用</label><div id="fMsg"></div>
+    <div class="inline" style="justify-content:flex-end"><button class="btn" data-close>取消</button><button class="btn p" id="fSave">儲存</button></div>`);
+  $('#fSave').onclick = async () => {
+    const code = c ? c.code : $('#fCode').value.trim().toUpperCase(), num = (id) => ($(id).value === '' ? null : Math.round(Number($(id).value)));
+    const tw = (id) => ($(id).value ? api.ts(new Date($(id).value + ':00+08:00')) : null);
+    const d = { code, kol: $('#fKol').value.trim(), type: $('#fType').value, value: num('#fVal'), max: num('#fMax'), min: num('#fMin') || 0, limit: num('#fLim'), perPerson: num('#fPer'), start: tw('#fStart'), end: tw('#fEnd'), active: $('#fAct').checked };
+    const bad = (m) => { $('#fMsg').innerHTML = `<div class="msg bad">${esc(m)}</div>`; };
+    if (!/^[A-Z0-9_-]{2,30}$/.test(code)) return bad('代碼需 2～30 碼英數、底線或連字號');
+    if (!c && coupons.some((x) => x.code === code)) return bad('代碼已存在');
+    if (!(d.value > 0) || (d.type === 'percent' && d.value > 100)) return bad('折扣值不正確（百分比需 1～100）');
+    if ($('#fStart').value && $('#fEnd').value && $('#fEnd').value <= $('#fStart').value) return bad('結束時間需晚於開始時間');
+    try {
+      if (c) await api.set(`coupons/${code}`, d, true);
+      else await api.set(`coupons/${code}`, { ...d, used: 0, lastOrder: '' });
+      closeDlg(); toast('代碼已儲存');
+    } catch { bad('儲存失敗，需要老闆權限'); }
+  };
+}
+
+/* ======================= 商品與設定 ======================= */
+let PD = [], setDirty = false;
+const fieldVal = (k, el) => (k === 'active' ? el.checked : (k === 'desc' || k === 'name') ? el.value.trim() : (k === 'image' || k === 'imageSrc') ? (okId(el.value) ? el.value : null) : k === 'stock' ? (el.value === '' ? null : Math.max(0, Math.round(Number(el.value)))) : Math.round(Number(el.value) || 0));
+function syncPD() { $$('#setProds [data-pi]').forEach((el) => { const p = PD[el.dataset.pi]; if (p) p[el.dataset.k] = fieldVal(el.dataset.k, el); }); }
+function renderProdRows() {
+  $('#setProds').innerHTML = PD.map((p, i) => `<article class="pcard ${p.active ? '' : 'off'}">
+    <div class="pcard-h"><span class="ttl">${i + 1}. ${esc(p.name || '未命名商品')}</span>${p.isNew ? '<span class="pill s-paid">新增</span>' : ''}
+      <label class="swt"><input type="checkbox" data-pi="${i}" data-k="active" ${p.active ? 'checked' : ''}>上架中</label>
+      <span class="inline owner-only" style="gap:6px"><button type="button" class="btn sm" data-mv="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑ 上移</button><button type="button" class="btn sm" data-mv="${i}" data-dir="1" ${i === PD.length - 1 ? 'disabled' : ''}>↓ 下移</button><button type="button" class="btn sm d" data-del="${i}" style="white-space:nowrap">刪除</button></span></div>
+    <div class="pcard-b"><div>
+        <div class="thumb" id="th${i}" ${okId(p.image) ? `data-img="${esc(p.image)}"` : ''}>${bouquet(p.count)}</div>
+        <div class="photo-btns owner-only"><label class="upl">更換相片<input type="file" accept="image/png,image/jpeg,image/webp" data-up="${i}"></label>
+          <button type="button" class="btn sm ${okId(p.image) ? '' : 'hidden-soft'}" data-recrop="${i}">調整範圍</button><button type="button" class="btn sm" data-noimg="${i}">改回插圖</button></div>
+        <input type="hidden" data-pi="${i}" data-k="image" value="${esc(okId(p.image) ? p.image : '')}"><input type="hidden" data-pi="${i}" data-k="imageSrc" value="${esc(okId(p.imageSrc) ? p.imageSrc : '')}"><div class="small" id="upm${i}"></div></div>
+      <div class="pfields">
+        <div class="f full"><label for="pn${i}">款式名稱</label><input type="text" id="pn${i}" maxlength="40" data-pi="${i}" data-k="name" value="${esc(p.name)}" placeholder="例：15顆草莓花束"></div>
+        <div class="f"><label for="pp${i}">價格（NT$）</label><input type="number" id="pp${i}" min="0" inputmode="numeric" data-pi="${i}" data-k="price" value="${esc(p.price)}"></div>
+        <div class="f"><label for="ps${i}">庫存（空白＝不控管）</label><input type="number" id="ps${i}" min="0" inputmode="numeric" data-pi="${i}" data-k="stock" value="${esc(p.stock ?? '')}" placeholder="不控管"></div>
+        <div class="f"><label for="pc${i}">草莓顆數（插圖用）</label><input type="number" id="pc${i}" min="1" max="30" inputmode="numeric" data-pi="${i}" data-k="count" value="${esc(p.count || 7)}"></div>
+        <div class="f full"><label for="pd${i}">商品說明（顯示在訂購網頁）</label><textarea id="pd${i}" maxlength="120" data-pi="${i}" data-k="desc" placeholder="一兩句話介紹這款花束">${esc(p.desc)}</textarea><div class="small"><span data-cnt="${i}">${(p.desc || '').length}</span>／120 字</div></div>
+      </div></div></article>`).join('') || '<div class="empty">還沒有商品，按「＋ 新增商品」開始</div>';
+  $$('#setProds input, #setProds textarea').forEach((el) => { el.disabled = !isOwner(); });
+  hydrateImages(api, $('#setProds')); gate();
+}
+function renderSettings(force) {
+  if (setDirty && !force) return;
+  PD = S.products.map((p) => ({ ...p, stock: p.trackStock ? (stock[p.id] ?? 0) : null, origStock: p.trackStock ? (stock[p.id] ?? 0) : null }));
+  renderProdRows();
+  const sh = S.shipping, b = S.bank;
+  $('#sBase').value = sh.base; $('#sCold').value = sh.cold; $('#sBox').value = sh.perBox; $('#sFree').value = sh.free ?? '';
+  $('#kName').value = b.name; $('#kCode').value = b.code; $('#kBranch').value = b.branch; $('#kAcc').value = b.account; $('#kHolder').value = b.holder;
+  $('#sHrs').value = S.payment.hours; $('#sMin').value = S.delivery.min; $('#sMax').value = S.delivery.max; $('#sMaxQ').value = S.maxQty;
+  $('#sWeek').innerHTML = ['日', '一', '二', '三', '四', '五', '六'].map((d, i) => `<label class="chk" style="padding:0 8px 0 0"><input type="checkbox" data-wd="${i}" ${(S.delivery.blocked || []).includes(i) ? 'checked' : ''}>週${d}</label>`).join('');
+  $('#setNote').textContent = isOwner() ? (cfgRaw ? '修改後按最下方「儲存所有設定」，訂購網頁立即更新。' : '⚠ 第一次使用：請檢查商品與匯款帳號，按最下方「儲存所有設定」後，顧客才能下單。') : '你是營業人員，可以檢視設定；修改需要老闆權限。';
+  $$('#t-settings input').forEach((i) => { i.disabled = !isOwner(); });
+}
+async function saveSettings() {
+  const n = (id) => Math.round(Number($(id).value) || 0), msg = (t) => { $('#setMsg').textContent = t; };
+  syncPD();
+  const products = PD.map(({ isNew, stock: st, origStock, ...p }) => ({ ...p, count: Math.max(1, Math.min(30, p.count || 7)), price: Math.max(0, p.price || 0), image: p.image || null, imageSrc: p.imageSrc || null, trackStock: st != null }));
+  if (products.some((p) => !p.name)) return msg('款式名稱不可空白');
+  if (new Set(products.map((p) => p.name)).size !== products.length) return msg('款式名稱不可重複');
+  if (products.some((p) => p.active && !(p.price > 0))) return msg('上架商品的價格需大於 0');
+  const N = {
+    store: { name: '柴日花室', ...(cfgRaw?.store || {}) }, products,
+    prices: Object.fromEntries(products.filter((p) => p.active).map((p) => [p.id, p.price])),
+    shipping: { base: n('#sBase'), cold: n('#sCold'), perBox: n('#sBox'), free: $('#sFree').value === '' ? null : n('#sFree') },
+    bank: { name: $('#kName').value.trim(), code: $('#kCode').value.trim(), branch: $('#kBranch').value.trim(), account: $('#kAcc').value.trim(), holder: $('#kHolder').value.trim() },
+    payment: { hours: Math.max(1, Math.min(168, n('#sHrs'))) },
+    delivery: { min: n('#sMin'), max: n('#sMax'), blocked: $$('#sWeek [data-wd]').filter((c) => c.checked).map((c) => Number(c.dataset.wd)) },
+    maxQty: Math.max(1, n('#sMaxQ')), updatedAt: api.serverTime(),
+  };
+  if (!/^\d{3}$/.test(N.bank.code)) return msg('銀行代碼需為 3 碼數字');
+  if (!/^\d{8,16}$/.test(N.bank.account)) return msg('帳號需為 8～16 碼數字');
+  if (N.delivery.max <= N.delivery.min) return msg('最晚天數需大於最早天數');
+  try {
+    const ops = [{ type: 'set', path: 'config/shop', data: N }];
+    PD.forEach((p) => { if (p.stock != null && (p.stock !== p.origStock || stock[p.id] == null)) ops.push({ type: 'set', path: `stock/${p.id}`, data: { qty: p.stock, lastOrder: '' } }); });
+    await api.batch(ops);
+    setDirty = false; msg('已儲存，訂購網頁立即更新'); toast('設定已儲存');
+  } catch { msg('儲存失敗，需要老闆權限'); }
+}
+
+/* ---- 相片：裁切成正方形，壓縮後存進資料庫 ---- */
+function canvasToDataUrl(c) { let q = 0.85, url = c.toDataURL('image/jpeg', q); while (url.length > 850000 && q > 0.4) { q -= 0.1; url = c.toDataURL('image/jpeg', q); } return url; }
+async function fileToDataUrl(file, maxSide) {
+  const bmp = await createImageBitmap(file); const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height); return canvasToDataUrl(c);
+}
+async function saveImage(dataUrl) { const id = randomToken(20); await api.set(`images/${id}`, { data: dataUrl, at: api.serverTime() }); rememberImage(id, dataUrl); return id; }
+function openCrop(src, onDone) {
+  openDlg(`<h2>調整相片範圍</h2><p class="small" style="margin:0">拖曳移動相片，用滑桿、滑鼠滾輪或雙指縮放；方框內就是顧客在商品卡片上看到的畫面。</p>
+    <div class="crop" id="crop"><img id="cropImg" alt="" draggable="false"></div>
+    <div class="inline"><span class="small">縮小</span><input type="range" id="cropZ" min="1" max="4" step="0.01" value="1" style="flex:1" aria-label="縮放"><span class="small">放大</span><button type="button" class="btn sm" id="cropReset">置中重設</button></div>
+    <div id="cropMsg"></div><div class="inline" style="justify-content:flex-end;margin-top:8px"><button class="btn" data-close>取消</button><button class="btn p" id="cropOk" disabled>套用這個範圍</button></div>`);
+  const box = $('#crop'), img = $('#cropImg'), zr = $('#cropZ');
+  let W = 0, H = 0, Vw = 0, cover = 1, z = 1, x = 0, y = 0;
+  const apply = () => { const sc = cover * z; x = Math.min(0, Math.max(Vw - W * sc, x)); y = Math.min(0, Math.max(Vw - H * sc, y)); img.style.width = W + 'px'; img.style.transform = `translate(${x}px,${y}px) scale(${sc})`; };
+  const center = () => { const sc = cover * z; x = (Vw - W * sc) / 2; y = (Vw - H * sc) / 2; apply(); };
+  const zoomTo = (nz, cx = Vw / 2, cy = Vw / 2) => { nz = Math.min(4, Math.max(1, nz)); const s0 = cover * z, s1 = cover * nz; x = cx - (cx - x) * s1 / s0; y = cy - (cy - y) * s1 / s0; z = nz; zr.value = z; apply(); };
+  img.onload = () => { W = img.naturalWidth; H = img.naturalHeight; Vw = box.clientWidth; cover = Math.max(Vw / W, Vw / H); z = 1; zr.value = 1; center(); $('#cropOk').disabled = false; };
+  img.onerror = () => { $('#cropMsg').innerHTML = '<div class="msg bad">相片載入失敗，請重新選擇相片</div>'; };
+  img.src = src;
+  new ResizeObserver(() => { if (!W || !box.clientWidth || box.clientWidth === Vw) return; const r = box.clientWidth / Vw; Vw = box.clientWidth; cover = Math.max(Vw / W, Vw / H); x *= r; y *= r; apply(); }).observe(box);
+  zr.oninput = () => zoomTo(Number(zr.value));
+  box.addEventListener('wheel', (e) => { e.preventDefault(); const r = box.getBoundingClientRect(); zoomTo(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  const pts = new Map();
+  box.onpointerdown = (e) => { box.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); };
+  box.onpointermove = (e) => {
+    const p0 = pts.get(e.pointerId); if (!p0) return; const p1 = { x: e.clientX, y: e.clientY };
+    if (pts.size === 1) { x += p1.x - p0.x; y += p1.y - p0.y; apply(); }
+    else { const o = [...pts.entries()].find(([k]) => k !== e.pointerId)[1], d0 = Math.hypot(p0.x - o.x, p0.y - o.y), d1 = Math.hypot(p1.x - o.x, p1.y - o.y), r = box.getBoundingClientRect(); if (d0 > 0) zoomTo(z * d1 / d0, (p1.x + o.x) / 2 - r.left, (p1.y + o.y) / 2 - r.top); }
+    pts.set(e.pointerId, p1);
+  };
+  box.onpointerup = box.onpointercancel = (e) => pts.delete(e.pointerId);
+  $('#cropReset').onclick = () => { z = 1; zr.value = 1; center(); };
+  $('#cropOk').onclick = async () => {
+    const btn = $('#cropOk'); btn.disabled = true; btn.textContent = '儲存中…';
+    const sc = cover * z, c = document.createElement('canvas'); c.width = c.height = 1000; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 1000, 1000); g.imageSmoothingQuality = 'high'; g.drawImage(img, -x / sc, -y / sc, Vw / sc, Vw / sc, 0, 0, 1000, 1000);
+    try { await onDone(canvasToDataUrl(c)); closeDlg(); } catch { btn.disabled = false; btn.textContent = '套用這個範圍'; $('#cropMsg').innerHTML = '<div class="msg bad">儲存失敗，請再試一次（需要老闆權限）</div>'; }
+  };
+}
+const setImg = (i, k, v) => { $(`#setProds input[data-k=${k}][data-pi="${i}"]`).value = v; };
+function afterCrop(i, id, url) { $('#th' + i).innerHTML = `<img src="${esc(url)}" alt="">`; $('#th' + i).classList.add('photo'); $(`[data-recrop="${i}"]`)?.classList.remove('hidden-soft'); setDirty = true; $('#upm' + i).textContent = '相片已更新，按「儲存所有設定」後生效'; $('#setMsg').textContent = '有尚未儲存的修改'; }
+
+/* ======================= 帳號 ======================= */
+function renderAccounts() {
+  $('#acBody').innerHTML = admins.map((a) => `<tr><td>${esc(a.name || '—')}</td><td>${a.role === 'owner' ? '老闆' : '營業人員'}</td><td><code style="font-size:12px">${esc(a.id)}</code></td>
+    <td>${a.id === me.uid ? '<span class="small">（你）</span>' : `<button class="btn sm d" data-rmac="${esc(a.id)}">移除</button>`}</td></tr>`).join('');
+}
+
+/* ======================= 導覽與權限 ======================= */
+const TABS = ['dash', 'orders', 'coupons', 'settings', 'accounts'];
+const TITLES = { dash: '數據儀表板', orders: '訂單管理', coupons: '優惠代碼', settings: '商品與設定', accounts: '後台帳號' };
+let tab = 'dash';
+function gate() { $$('.owner-only').forEach((el) => el.classList.toggle('hidden', !isOwner())); }
+function show(view) { ['login', 'noauth', 'setup', 'admin'].forEach((x) => $('#v-' + x).classList.toggle('hidden', x !== view)); const inAdmin = view === 'admin'; $('#nav').classList.toggle('hidden', !inAdmin); $('#roleLbl').classList.toggle('hidden', !inAdmin); $('#logoutBtn').classList.toggle('hidden', view !== 'admin' && view !== 'noauth'); }
+function route() {
+  let t = location.hash.slice(1); if (!TABS.includes(t) || (t === 'accounts' && !isOwner())) t = 'dash'; tab = t;
+  TABS.forEach((x) => $('#t-' + x).classList.toggle('hidden', x !== t));
+  $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.t === t)); $('#pageTitle').textContent = TITLES[t];
+  renderTab();
+}
+function renderTab() { if (tab === 'dash') renderDash(); if (tab === 'orders') renderOrders(); if (tab === 'coupons') renderCoupons(); if (tab === 'settings') renderSettings(); if (tab === 'accounts') renderAccounts(); gate(); }
+function refreshProdFilter() { const sel = $('#oProd').value; $('#oProd').innerHTML = '<option value="">全部</option>' + S.products.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''); $('#oProd').value = sel; }
+
+/* ======================= 事件 ======================= */
+$('#presets').addEventListener('click', (e) => { const b = e.target.closest('button[data-p]'); if (!b) return; const p = b.dataset.p, t = tpDate(); range.to = t; range.from = p === 'today' ? t : p === 'week' ? addDays(t, -((wday(t) + 6) % 7)) : p === 'month' ? t.slice(0, 8) + '01' : addDays(t, -29); $('#dFrom').value = range.from; $('#dTo').value = range.to; $$('#presets button').forEach((x) => x.classList.toggle('p', x === b)); renderDash(); });
+$('#gran').addEventListener('click', (e) => { const b = e.target.closest('button[data-g]'); if (!b) return; gran = b.dataset.g; $$('#gran button').forEach((x) => x.classList.toggle('p', x === b)); renderDash(); });
+['#dFrom', '#dTo'].forEach((s) => $(s).addEventListener('change', () => { if ($('#dFrom').value && $('#dTo').value && $('#dFrom').value <= $('#dTo').value) { range = { from: $('#dFrom').value, to: $('#dTo').value }; $$('#presets button').forEach((b) => b.classList.remove('p')); renderDash(); } }));
+['#oQ', '#oSt', '#oProd', '#oFrom', '#oTo', '#oRep'].forEach((s) => $(s).addEventListener('input', renderOrders));
+$('#cancelOverdue').onclick = cancelOverdue; $('#exportCsv').onclick = exportCsv; $('#cpNew').onclick = () => couponForm(null); $('#saveSet').onclick = saveSettings;
+$('#t-settings').addEventListener('input', (e) => {
+  setDirty = true; $('#setMsg').textContent = '有尚未儲存的修改'; const t = e.target;
+  if (t.dataset?.k === 'desc') { const c = $(`[data-cnt="${t.dataset.pi}"]`); if (c) c.textContent = t.value.length; }
+  if (t.dataset?.k === 'name') { const h = t.closest('.pcard')?.querySelector('.ttl'); if (h) h.textContent = `${Number(t.dataset.pi) + 1}. ${t.value.trim() || '未命名商品'}`; }
+  if (t.dataset?.k === 'active') t.closest('.pcard')?.classList.toggle('off', !t.checked);
+});
+$('#addProd').onclick = () => { syncPD(); setDirty = true; PD.push({ id: 'P-' + Date.now().toString(36).toUpperCase(), name: '', count: 9, price: 0, active: false, stock: null, origStock: null, desc: '', image: null, imageSrc: null, isNew: true }); renderProdRows(); $('#setMsg').textContent = '已新增一列：填好名稱與價格、勾選上架後，按「儲存所有設定」'; const last = $(`#pn${PD.length - 1}`); last?.closest('.pcard')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); last?.focus({ preventScroll: true }); };
+$('#setProds').addEventListener('change', (e) => {
+  const inp = e.target.closest('input[data-up]'); if (!inp || !inp.files[0]) return;
+  const i = inp.dataset.up, f = inp.files[0], m = $('#upm' + i); inp.value = '';
+  if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { m.textContent = '請選擇 JPG、PNG 或 WebP 圖片'; return; }
+  const url = URL.createObjectURL(f);
+  openCrop(url, async (cropped) => { const origId = await saveImage(await fileToDataUrl(f, 1400)); const id = await saveImage(cropped); setImg(i, 'imageSrc', origId); setImg(i, 'image', id); afterCrop(i, id, cropped); URL.revokeObjectURL(url); });
+});
+$('#setProds').addEventListener('click', async (e) => {
+  const mv = e.target.closest('[data-mv]'), del = e.target.closest('[data-del]'), rc = e.target.closest('[data-recrop]'), ni = e.target.closest('[data-noimg]');
+  if (mv) { syncPD(); const i = Number(mv.dataset.mv), j = i + Number(mv.dataset.dir); if (j < 0 || j >= PD.length) return; [PD[i], PD[j]] = [PD[j], PD[i]]; setDirty = true; renderProdRows(); $('#setMsg').textContent = '排序已調整，按「儲存所有設定」後生效'; }
+  if (del) { syncPD(); const i = Number(del.dataset.del), p = PD[i];
+    if (orders.some((o) => (o.items || []).some((it) => it.id === p.id))) return toast('這款已有訂單，為保留報表紀錄請改用「下架」');
+    openDlg(`<h2>刪除「${esc(p.name || '未命名商品')}」？</h2><p>按「儲存所有設定」後才會真正從網站移除。</p><div class="inline" style="justify-content:flex-end"><button class="btn" data-close>取消</button><button class="btn d" id="delOk">刪除</button></div>`);
+    $('#delOk').onclick = () => { PD.splice(i, 1); setDirty = true; renderProdRows(); closeDlg(); $('#setMsg').textContent = '已移除，按「儲存所有設定」後生效'; }; }
+  if (rc) { const i = rc.dataset.recrop, src = $(`#setProds input[data-k=imageSrc][data-pi="${i}"]`).value || $(`#setProds input[data-k=image][data-pi="${i}"]`).value; const data = await loadImage(api, src); if (!data) return toast('找不到原始相片，請重新上傳'); openCrop(data, async (cropped) => { const id = await saveImage(cropped); setImg(i, 'image', id); afterCrop(i, id, cropped); }); }
+  if (ni) { const i = ni.dataset.noimg; syncPD(); setImg(i, 'image', ''); setImg(i, 'imageSrc', ''); $(`[data-recrop="${i}"]`)?.classList.add('hidden-soft'); $('#th' + i).classList.remove('photo'); $('#th' + i).innerHTML = bouquet(PD[i].count); $('#upm' + i).textContent = '按「儲存所有設定」後改回插圖'; setDirty = true; }
+});
+document.addEventListener('click', async (e) => {
+  const cp = e.target.closest('[data-copy]'); if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast('已複製'); } catch { toast('請長按文字複製'); } return; }
+  const tr = e.target.closest('#oBody tr[data-tk]'); if (tr) return orderDetail(tr.dataset.tk);
+  const ec = e.target.closest('[data-ecp]'); if (ec) return couponForm(coupons.find((c) => c.code === ec.dataset.ecp));
+  const off = e.target.closest('[data-off]'); if (off) { try { await api.update(`coupons/${off.dataset.off}`, { active: false }); toast('代碼已失效'); } catch { toast('需要老闆權限'); } return; }
+  const rm = e.target.closest('[data-rmac]'); if (rm) { try { await api.del(`admins/${rm.dataset.rmac}`); toast('已移除'); } catch { toast('移除失敗'); } }
+});
+$('#acAdd').onclick = async () => {
+  const uid = $('#acUid').value.trim(), name = $('#acName').value.trim(), role = $('#acRole').value, m = (t, s) => { $('#acMsg').innerHTML = `<div class="msg ${t}">${esc(s)}</div>`; };
+  if (!/^[A-Za-z0-9]{10,128}$/.test(uid)) return m('bad', '使用者 ID 格式不正確');
+  try { await api.set(`admins/${uid}`, { role, name }); $('#acUid').value = ''; $('#acName').value = ''; m('ok', '已加入，對方重新整理後台即可使用'); } catch { m('bad', '加入失敗，需要老闆權限'); }
+};
+$('#copyUid').onclick = async () => { try { await navigator.clipboard.writeText(me.uid); toast('已複製'); } catch { toast('請長按複製'); } };
+$('#logoutBtn').onclick = () => api.auth.signOut();
+$('#lgBtn').onclick = async () => {
+  const m = (s) => { $('#lgMsg').innerHTML = s ? `<div class="msg bad">${esc(s)}</div>` : ''; };
+  try { m(''); await api.auth.signIn($('#lgEmail').value.trim(), $('#lgPw').value); }
+  catch (e) { m(/too-many/.test(e?.code) ? '嘗試太多次，請稍後再試' : '信箱或密碼錯誤'); }
+};
+$('#lgPw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#lgBtn').click(); });
+$('#lgReset').onclick = async () => { const em = $('#lgEmail').value.trim(); if (!em) return toast('請先填寫信箱'); try { await api.auth.reset(em); toast('已寄出重設密碼信，請收信'); } catch { toast('寄送失敗，請確認信箱'); } };
+window.addEventListener('hashchange', route);
+
+/* ======================= 啟動 ======================= */
+$('#oSt').innerHTML = '<option value="">全部</option>' + Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+$('#dFrom').value = range.from; $('#dTo').value = range.to;
+let unsubs = [];
+try { api = await createApi(); } catch (e) { show('setup'); throw e; }
+show('login');
+api.auth.onChange(async (u) => {
+  unsubs.forEach((f) => f()); unsubs = [];
+  if (!u) { me.uid = null; me.role = null; show('login'); return; }
+  me.uid = u.uid;
+  const a = await api.get(`admins/${u.uid}`).catch(() => null);
+  if (!a) { $('#myUid').textContent = u.uid; show('noauth'); return; }
+  me.role = a.role === 'owner' ? 'owner' : 'staff'; me.name = a.name || u.email || '';
+  $('#roleLbl').textContent = `${me.name}｜${isOwner() ? '老闆' : '營業人員'}`;
+  show('admin'); gate(); route();
+  unsubs.push(api.watchDoc('config/shop', (d) => { cfgRaw = d; S = mergeConfig(d); refreshProdFilter(); renderTab(); }));
+  unsubs.push(api.watchCol('orders', (rows) => { orders = rows; renderTab(); }, () => toast('讀取訂單失敗'), 'createdAt'));
+  unsubs.push(api.watchCol('coupons', (rows) => { coupons = rows.map((r) => ({ ...r, code: r.code || r.id })); renderTab(); }));
+  unsubs.push(api.watchCol('stock', (rows) => { stock = Object.fromEntries(rows.map((r) => [r.id, r.qty])); if (tab === 'settings') renderSettings(); }));
+  if (isOwner()) unsubs.push(api.watchCol('admins', (rows) => { admins = rows; if (tab === 'accounts') renderAccounts(); }));
+});
+</script>
+</body>
+</html>

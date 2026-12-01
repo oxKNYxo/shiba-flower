@@ -1,0 +1,176 @@
+rules_version = '2';
+
+// =====================================================================
+// 柴日花室｜Firestore 安全規則
+// 貼到 Firebase 控制台 → Firestore Database → 規則 → 發布
+//
+// 原則：
+//  - 顧客不用登入就能下單；但看不到別人的訂單（訂單編號用長亂碼保護）
+//  - 金額由這份規則重新驗算：價格要等於後台價目表，折扣、運費、冷藏費、總額都要算得對
+//  - 優惠代碼的使用次數、商品庫存在下單時一起扣，規則會擋住超用與超賣
+//  - 後台人員要登入，且必須列在 admins 集合中：owner＝老闆（全部權限）、staff＝營業人員（處理訂單）
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- 共用 ----------
+    function signedIn() { return request.auth != null; }
+    function adminDoc() { return /databases/$(database)/documents/admins/$(request.auth.uid); }
+    function isAdmin() { return signedIn() && exists(adminDoc()); }
+    function isOwner() { return isAdmin() && get(adminDoc()).data.role == 'owner'; }
+    function cfg() { return get(/databases/$(database)/documents/config/shop).data; }
+    function orderPath(t) { return /databases/$(database)/documents/orders/$(t); }
+    // 同一批寫入中「剛建立」的訂單（之前不存在、寫入後存在）
+    function newOrderInBatch(t) { return t is string && t.size() >= 20 && existsAfter(orderPath(t)) && !exists(orderPath(t)); }
+    function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+
+    // ---------- 後台人員名單（只能由老闆在控制台或後台新增） ----------
+    match /admins/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isOwner();
+    }
+
+    // ---------- 商店設定、商品、照片：大家可讀，老闆可改 ----------
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /images/{imageId} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    // ---------- 庫存：下單時只能「減少」，且必須同時建立一筆新訂單 ----------
+    match /stock/{productId} {
+      allow read: if true;
+      allow create, delete: if isOwner();
+      allow update: if isAdmin()
+        || (onlyKeys(['qty', 'lastOrder'])
+            && request.resource.data.qty is int
+            && request.resource.data.qty >= 0
+            && request.resource.data.qty < resource.data.qty
+            && newOrderInBatch(request.resource.data.lastOrder));
+    }
+
+    // ---------- 優惠代碼：只能用代碼直接查（不能列出全部代碼） ----------
+    match /coupons/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, delete: if isOwner();
+      allow update: if isOwner()
+        || (isAdmin() && onlyKeys(['used']))                       // 營業人員取消訂單時釋放名額
+        || (onlyKeys(['used', 'lastOrder'])                        // 顧客下單時使用次數 +1
+            && request.resource.data.used == resource.data.used + 1
+            && resource.data.active == true
+            && (resource.data.limit == null || request.resource.data.used <= resource.data.limit)
+            && (resource.data.start == null || request.time >= resource.data.start)
+            && (resource.data.end == null || request.time <= resource.data.end)
+            && newOrderInBatch(request.resource.data.lastOrder));
+    }
+
+    // ---------- 每人使用次數（文件名稱＝代碼_手機雜湊） ----------
+    match /couponUses/{useId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['code', 'count', 'lastOrder'])
+        && request.resource.data.count == 1
+        && useId.matches('^' + request.resource.data.code + '_[0-9a-f]{32}$')
+        && newOrderInBatch(request.resource.data.lastOrder);
+      allow update: if (isAdmin() && onlyKeys(['count']))
+        || (onlyKeys(['count', 'lastOrder'])
+            && request.resource.data.count == resource.data.count + 1
+            && (get(/databases/$(database)/documents/coupons/$(resource.data.code)).data.perPerson == null
+                || request.resource.data.count <= get(/databases/$(database)/documents/coupons/$(resource.data.code)).data.perPerson)
+            && newOrderInBatch(request.resource.data.lastOrder));
+    }
+
+    // ---------- 找回訂單：文件名稱＝SHA-256(訂單編號|手機)，內容只有訂單亂碼 ----------
+    match /lookup/{hashId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.resource.data.keys().hasOnly(['token'])
+        && hashId.matches('^[0-9a-f]{64}$')
+        && newOrderInBatch(request.resource.data.token);
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------- 訂單 ----------
+    match /orders/{token} {
+      allow get: if true;            // 知道 24 碼亂碼的人（下單的顧客本人）才看得到
+      allow list: if isAdmin();      // 後台才能列出全部訂單
+      allow delete: if isOwner();
+      allow update: if isAdmin()
+        || (onlyKeys(['remit'])      // 顧客回報匯款
+            && resource.data.status == 'pending_payment'
+            && request.resource.data.remit is map
+            && request.resource.data.remit.keys().hasOnly(['last5', 'date', 'amount', 'at'])
+            && request.resource.data.remit.last5.matches('^[0-9]{5}$')
+            && str(request.resource.data.remit.date, 10, 10)
+            && (request.resource.data.remit.amount == null || request.resource.data.remit.amount is int)
+            && request.resource.data.remit.at == request.time);
+      allow create: if token.size() >= 20 && validOrder(request.resource.data, cfg(), token);
+    }
+
+    // ---- 訂單驗算 ----
+    function validOrder(o, c, t) {
+      return o.keys().hasOnly(['token', 'orderNo', 'status', 'createdAt', 'deadline', 'buyer', 'recipient', 'city', 'address',
+                               'date', 'cold', 'note', 'items', 'qty', 'boxes', 'subtotal', 'discount', 'shipping', 'coldFee',
+                               'total', 'coupon', 'couponUse', 'kol', 'remit', 'tracking', 'history'])
+        && o.token == t
+        && o.status == 'pending_payment'
+        && o.orderNo is string && o.orderNo.matches('^SB[0-9]{6}-[A-Z0-9]{6}$')
+        && o.createdAt == request.time
+        && o.deadline is timestamp && o.deadline > request.time && o.deadline <= request.time + duration.value(8, 'd')
+        && o.buyer is map && str(o.buyer.name, 1, 50) && o.buyer.phone.matches('^09[0-9]{8}$') && str(o.buyer.email, 5, 120)
+        && o.recipient is map && str(o.recipient.name, 1, 50) && o.recipient.phone.matches('^09[0-9]{8}$')
+        && str(o.city, 2, 10) && str(o.address, 5, 200) && str(o.date, 10, 10) && str(o.note, 0, 500)
+        && o.cold is bool && o.remit == null && o.tracking == ''
+        && o.items is list && o.items.size() >= 1 && o.items.size() <= 8
+        && item(o, c, 0) && item(o, c, 1) && item(o, c, 2) && item(o, c, 3)
+        && item(o, c, 4) && item(o, c, 5) && item(o, c, 6) && item(o, c, 7)
+        && o.subtotal == line(o, 0) + line(o, 1) + line(o, 2) + line(o, 3) + line(o, 4) + line(o, 5) + line(o, 6) + line(o, 7)
+        && o.qty == qty(o, 0) + qty(o, 1) + qty(o, 2) + qty(o, 3) + qty(o, 4) + qty(o, 5) + qty(o, 6) + qty(o, 7)
+        && o.discount is int && o.discount >= 0 && o.discount <= o.subtotal
+        && couponOk(o, t)
+        && o.shipping == ((c.shipping.free != null && o.subtotal - o.discount >= c.shipping.free) ? 0 : c.shipping.base)
+        && coldOk(o, c)
+        && o.total == o.subtotal - o.discount + o.shipping + o.coldFee;
+    }
+    function item(o, c, i) {
+      return i >= o.items.size()
+        || (o.items[i] is map
+            && o.items[i].keys().hasOnly(['id', 'name', 'price', 'qty'])
+            && o.items[i].id in c.prices
+            && o.items[i].price == c.prices[o.items[i].id]
+            && o.items[i].qty is int && o.items[i].qty >= 1 && o.items[i].qty <= c.maxQty);
+    }
+    function line(o, i) { return i < o.items.size() ? o.items[i].price * o.items[i].qty : 0; }
+    function qty(o, i) { return i < o.items.size() ? o.items[i].qty : 0; }
+    // 冷藏費＝每箱加價 × 箱數；perBox＝0 表示不論數量只收一箱
+    function coldOk(o, c) {
+      return o.boxes is int
+        && (o.cold == false
+              ? (o.coldFee == 0 && o.boxes == 0)
+              : (o.coldFee == c.shipping.cold * o.boxes
+                 && (c.shipping.perBox == 0
+                       ? o.boxes == 1
+                       : (o.boxes * c.shipping.perBox >= o.qty && (o.boxes - 1) * c.shipping.perBox < o.qty))));
+    }
+    function couponOk(o, t) {
+      return (o.coupon == null && o.discount == 0 && o.couponUse == null)
+        || (o.coupon is string && o.couponUse is string
+            && getAfter(/databases/$(database)/documents/coupons/$(o.coupon)).data.lastOrder == t
+            && getAfter(/databases/$(database)/documents/couponUses/$(o.couponUse)).data.lastOrder == t
+            && getAfter(/databases/$(database)/documents/couponUses/$(o.couponUse)).data.code == o.coupon
+            && discountOk(o, get(/databases/$(database)/documents/coupons/$(o.coupon)).data));
+    }
+    function discountOk(o, cp) {
+      return o.subtotal >= cp.min
+        && (cp.type == 'amount'
+              ? o.discount <= cp.value
+              : (o.discount * 100 <= o.subtotal * cp.value + 50 && (cp.max == null || o.discount <= cp.max)));
+    }
+  }
+}
