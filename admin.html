@@ -134,12 +134,12 @@
 
 <script type="module">
 import {
-  createApi, $, $$, esc, nt, tpDate, fmtT, toDate, addDays, wday, toast, STATUS, mergeConfig, describe,
+  createApi, $, $$, esc, nt, tpDate, fmtT, toDate, addDays, wday, toast, STATUS, mergeConfig, withProducts, describe,
   okId, loadImage, rememberImage, hydrateImages, BERRY_DEFS, bouquet, randomToken,
 } from './js/core.js';
 
 $('#defs').innerHTML = BERRY_DEFS;
-let api = null, S = mergeConfig(null), cfgRaw = null, orders = [], coupons = [], stock = {}, admins = [];
+let api = null, S = mergeConfig(null), cfgRaw = null, prodRows = [], orders = [], coupons = [], stock = {}, admins = [];
 const me = { uid: null, role: null, name: '' };
 const isOwner = () => me.role === 'owner';
 const NEXT = { pending_payment: ['paid', 'cancelled'], paid: ['shipped', 'cancelled'], shipped: ['completed'], completed: [], cancelled: [] };
@@ -342,6 +342,9 @@ function couponForm(c) {
 
 /* ======================= 商品與設定 ======================= */
 let PD = [], setDirty = false;
+let origImgs = new Set();       // 目前設定中使用的照片
+const uploadedImgs = new Set(); // 本次開啟後台上傳的照片
+const imgIdsOf = (list) => list.flatMap((p) => [p.image, p.imageSrc]).filter(okId);
 const fieldVal = (k, el) => (k === 'active' ? el.checked : (k === 'desc' || k === 'name') ? el.value.trim() : (k === 'image' || k === 'imageSrc') ? (okId(el.value) ? el.value : null) : k === 'stock' ? (el.value === '' ? null : Math.max(0, Math.round(Number(el.value)))) : Math.round(Number(el.value) || 0));
 function syncPD() { $$('#setProds [data-pi]').forEach((el) => { const p = PD[el.dataset.pi]; if (p) p[el.dataset.k] = fieldVal(el.dataset.k, el); }); }
 function renderProdRows() {
@@ -367,6 +370,7 @@ function renderProdRows() {
 function renderSettings(force) {
   if (setDirty && !force) return;
   PD = S.products.map((p) => ({ ...p, stock: p.trackStock ? (stock[p.id] ?? 0) : null, origStock: p.trackStock ? (stock[p.id] ?? 0) : null }));
+  origImgs = new Set(imgIdsOf(S.products));
   renderProdRows();
   const sh = S.shipping, b = S.bank;
   $('#sBase').value = sh.base; $('#sCold').value = sh.cold; $('#sBox').value = sh.perBox; $('#sFree').value = sh.free ?? '';
@@ -384,7 +388,8 @@ async function saveSettings() {
   if (new Set(products.map((p) => p.name)).size !== products.length) return msg('款式名稱不可重複');
   if (products.some((p) => p.active && !(p.price > 0))) return msg('上架商品的價格需大於 0');
   const N = {
-    store: { name: '柴日花室', ...(cfgRaw?.store || {}) }, products,
+    store: { name: '柴日花室', ...(cfgRaw?.store || {}) },
+    // 價目表：由商品自動產生，供安全規則驗算訂單金額（商品本身存在 products 集合）
     prices: Object.fromEntries(products.filter((p) => p.active).map((p) => [p.id, p.price])),
     shipping: { base: n('#sBase'), cold: n('#sCold'), perBox: n('#sBox'), free: $('#sFree').value === '' ? null : n('#sFree') },
     bank: { name: $('#kName').value.trim(), code: $('#kCode').value.trim(), branch: $('#kBranch').value.trim(), account: $('#kAcc').value.trim(), holder: $('#kHolder').value.trim() },
@@ -397,9 +402,20 @@ async function saveSettings() {
   if (N.delivery.max <= N.delivery.min) return msg('最晚天數需大於最早天數');
   try {
     const ops = [{ type: 'set', path: 'config/shop', data: N }];
+    // 商品：每款一份文件 products/<商品ID>，sort 記錄排序；已刪除的商品一併移除
+    products.forEach((p, i) => ops.push({ type: 'set', path: `products/${p.id}`, data: { ...p, sort: i, updatedAt: api.serverTime() } }));
+    const keepIds = new Set(products.map((p) => p.id));
+    prodRows.forEach((r) => { if (!keepIds.has(r.id)) ops.push({ type: 'delete', path: `products/${r.id}` }); });
+    // 庫存：商品已刪除、或改成不控管數量時，移除對應的庫存紀錄
+    Object.keys(stock).forEach((id) => { const p = PD.find((x) => x.id === id); if (!p || p.stock == null) ops.push({ type: 'delete', path: `stock/${id}` }); });
     PD.forEach((p) => { if (p.stock != null && (p.stock !== p.origStock || stock[p.id] == null)) ops.push({ type: 'set', path: `stock/${p.id}`, data: { qty: p.stock, lastOrder: '' } }); });
     await api.batch(ops);
     setDirty = false; msg('已儲存，訂購網頁立即更新'); toast('設定已儲存');
+    // 刪除已不再使用的舊照片（被換掉、改回插圖、或商品已刪除）
+    const keep = new Set(imgIdsOf(products));
+    const unused = [...new Set([...origImgs, ...uploadedImgs])].filter((id) => !keep.has(id));
+    origImgs = keep; uploadedImgs.clear();
+    if (unused.length) api.batch(unused.map((id) => ({ type: 'delete', path: `images/${id}` }))).catch(() => {});
   } catch { msg('儲存失敗，需要老闆權限'); }
 }
 
@@ -410,7 +426,19 @@ async function fileToDataUrl(file, maxSide) {
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height); return canvasToDataUrl(c);
 }
-async function saveImage(dataUrl) { const id = randomToken(20); await api.set(`images/${id}`, { data: dataUrl, at: api.serverTime() }); rememberImage(id, dataUrl); return id; }
+/** 存照片：文件編號＝商品ID_類型_日期_亂碼，並記錄商品名稱、原始檔名，方便在 Firestore 辨識 */
+async function saveImage(dataUrl, { product, kind, fileName }) {
+  const d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const pid = String(product?.id || 'P').replace(/[^A-Za-z0-9-]/g, '').slice(0, 24) || 'P';
+  const id = `${pid}_${kind === 'original' ? 'orig' : 'crop'}_${ymd}_${randomToken(6)}`;
+  await api.set(`images/${id}`, {
+    data: dataUrl, at: api.serverTime(),
+    productId: product?.id || '', productName: product?.name || '',
+    kind: kind === 'original' ? '原圖' : '裁切後', fileName: fileName || '',
+    sizeKB: Math.round((dataUrl.length * 3) / 4 / 1024),
+  });
+  rememberImage(id, dataUrl); uploadedImgs.add(id); return id;
+}
 function openCrop(src, onDone) {
   openDlg(`<h2>調整相片範圍</h2><p class="small" style="margin:0">拖曳移動相片，用滑桿、滑鼠滾輪或雙指縮放；方框內就是顧客在商品卡片上看到的畫面。</p>
     <div class="crop" id="crop"><img id="cropImg" alt="" draggable="false"></div>
@@ -486,7 +514,7 @@ $('#setProds').addEventListener('change', (e) => {
   const i = inp.dataset.up, f = inp.files[0], m = $('#upm' + i); inp.value = '';
   if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { m.textContent = '請選擇 JPG、PNG 或 WebP 圖片'; return; }
   const url = URL.createObjectURL(f);
-  openCrop(url, async (cropped) => { const origId = await saveImage(await fileToDataUrl(f, 1400)); const id = await saveImage(cropped); setImg(i, 'imageSrc', origId); setImg(i, 'image', id); afterCrop(i, id, cropped); URL.revokeObjectURL(url); });
+  openCrop(url, async (cropped) => { syncPD(); const meta = { product: PD[i], fileName: f.name }; const origId = await saveImage(await fileToDataUrl(f, 1400), { ...meta, kind: 'original' }); const id = await saveImage(cropped, { ...meta, kind: 'crop' }); setImg(i, 'imageSrc', origId); setImg(i, 'image', id); afterCrop(i, id, cropped); URL.revokeObjectURL(url); });
 });
 $('#setProds').addEventListener('click', async (e) => {
   const mv = e.target.closest('[data-mv]'), del = e.target.closest('[data-del]'), rc = e.target.closest('[data-recrop]'), ni = e.target.closest('[data-noimg]');
@@ -495,7 +523,7 @@ $('#setProds').addEventListener('click', async (e) => {
     if (orders.some((o) => (o.items || []).some((it) => it.id === p.id))) return toast('這款已有訂單，為保留報表紀錄請改用「下架」');
     openDlg(`<h2>刪除「${esc(p.name || '未命名商品')}」？</h2><p>按「儲存所有設定」後才會真正從網站移除。</p><div class="inline" style="justify-content:flex-end"><button class="btn" data-close>取消</button><button class="btn d" id="delOk">刪除</button></div>`);
     $('#delOk').onclick = () => { PD.splice(i, 1); setDirty = true; renderProdRows(); closeDlg(); $('#setMsg').textContent = '已移除，按「儲存所有設定」後生效'; }; }
-  if (rc) { const i = rc.dataset.recrop, src = $(`#setProds input[data-k=imageSrc][data-pi="${i}"]`).value || $(`#setProds input[data-k=image][data-pi="${i}"]`).value; const data = await loadImage(api, src); if (!data) return toast('找不到原始相片，請重新上傳'); openCrop(data, async (cropped) => { const id = await saveImage(cropped); setImg(i, 'image', id); afterCrop(i, id, cropped); }); }
+  if (rc) { const i = rc.dataset.recrop, src = $(`#setProds input[data-k=imageSrc][data-pi="${i}"]`).value || $(`#setProds input[data-k=image][data-pi="${i}"]`).value; const data = await loadImage(api, src); if (!data) return toast('找不到原始相片，請重新上傳'); openCrop(data, async (cropped) => { syncPD(); const id = await saveImage(cropped, { product: PD[i], kind: 'crop', fileName: '（調整範圍）' }); setImg(i, 'image', id); afterCrop(i, id, cropped); }); }
   if (ni) { const i = ni.dataset.noimg; syncPD(); setImg(i, 'image', ''); setImg(i, 'imageSrc', ''); $(`[data-recrop="${i}"]`)?.classList.add('hidden-soft'); $('#th' + i).classList.remove('photo'); $('#th' + i).innerHTML = bouquet(PD[i].count); $('#upm' + i).textContent = '按「儲存所有設定」後改回插圖'; setDirty = true; }
 });
 document.addEventListener('click', async (e) => {
@@ -536,7 +564,8 @@ api.auth.onChange(async (u) => {
   me.role = a.role === 'owner' ? 'owner' : 'staff'; me.name = a.name || u.email || '';
   $('#roleLbl').textContent = `${me.name}｜${isOwner() ? '老闆' : '營業人員'}`;
   show('admin'); gate(); route();
-  unsubs.push(api.watchDoc('config/shop', (d) => { cfgRaw = d; S = mergeConfig(d); refreshProdFilter(); renderTab(); }));
+  unsubs.push(api.watchDoc('config/shop', (d) => { cfgRaw = d; S = withProducts(cfgRaw, prodRows); refreshProdFilter(); renderTab(); }));
+  unsubs.push(api.watchCol('products', (rows) => { prodRows = rows; S = withProducts(cfgRaw, prodRows); refreshProdFilter(); renderTab(); }));
   unsubs.push(api.watchCol('orders', (rows) => { orders = rows; renderTab(); }, () => toast('讀取訂單失敗'), 'createdAt'));
   unsubs.push(api.watchCol('coupons', (rows) => { coupons = rows.map((r) => ({ ...r, code: r.code || r.id })); renderTab(); }));
   unsubs.push(api.watchCol('stock', (rows) => { stock = Object.fromEntries(rows.map((r) => [r.id, r.qty])); if (tab === 'settings') renderSettings(); }));

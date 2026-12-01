@@ -100,11 +100,11 @@
 <script type="module">
 import {
   createApi, $, $$, esc, nt, tpDate, fmtT, toDate, addDays, diffDays, wday, normPhone, sha256, randomToken, genOrderNo, toast,
-  CITIES, STATUS, mergeConfig, checkCoupon, discountOf, describe, calcShip, okId, hydrateImages, BERRY_DEFS, bouquet,
+  CITIES, STATUS, mergeConfig, withProducts, checkCoupon, discountOf, describe, calcShip, okId, hydrateImages, BERRY_DEFS, bouquet,
 } from './js/core.js';
 
 $('#defs').innerHTML = BERRY_DEFS;
-let api = null, S = mergeConfig(null), stock = {}, ready = false;
+let api = null, S = mergeConfig(null), stock = {}, ready = false, cfgDoc = null, prodRows = [];
 const cart = {};
 let applied = null;      // { code, doc, uses }
 let orderUnsub = null;
@@ -358,7 +358,8 @@ const banner = (t) => { $('#banner').textContent = t; $('#banner').classList.tog
 try {
   api = await createApi();
   const timer = setTimeout(() => banner('網路連線較慢，資料讀取中…'), 8000);
-  api.watchDoc('config/shop', (d) => { clearTimeout(timer); S = mergeConfig(d); ready = !!(d && d.prices); banner(ready ? '' : '店家正在準備商品資料，暫時還不能下單，請稍後再來。'); refresh(); }, () => { clearTimeout(timer); banner('暫時無法讀取商品資料，請稍後重新整理。'); });
+  api.watchDoc('config/shop', (d) => { clearTimeout(timer); cfgDoc = d; S = withProducts(cfgDoc, prodRows); ready = !!(d && d.prices); banner(ready ? '' : '店家正在準備商品資料，暫時還不能下單，請稍後再來。'); refresh(); }, () => { clearTimeout(timer); banner('暫時無法讀取商品資料，請稍後重新整理。'); });
+  api.watchCol('products', (rows) => { prodRows = rows; S = withProducts(cfgDoc, prodRows); refresh(); }, () => {});
   api.watchCol('stock', (rows) => { stock = Object.fromEntries(rows.map((r) => [r.id, r.qty])); renderProducts(); renderSummary(); }, () => {});
   route();
 } catch (e) {

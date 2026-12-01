@@ -103,6 +103,17 @@ export function mergeConfig(d) {
   return { ...S, ...x, store: { ...S.store, ...x.store }, shipping: { ...S.shipping, ...x.shipping }, bank: { ...S.bank, ...x.bank }, payment: { ...S.payment, ...x.payment }, delivery: { ...S.delivery, ...x.delivery }, products: Array.isArray(x.products) ? x.products : S.products };
 }
 
+/** 合併商店設定與 products 集合：products 集合有資料時以它為準（依 sort 排序）；
+ *  還沒有時沿用舊版 config/shop 內的商品清單或預設值 */
+export function withProducts(cfgDoc, rows) {
+  const S = mergeConfig(cfgDoc);
+  if (Array.isArray(rows) && rows.length) {
+    S.products = rows.slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
+      .map(({ sort, updatedAt, ...p }) => ({ ...p, image: p.image || null, imageSrc: p.imageSrc || null }));
+  }
+  return S;
+}
+
 /* ---------- 計價與優惠代碼（與 firestore.rules 的驗算一致） ---------- */
 export function checkCoupon(c, subtotal, myUses) {
   if (!c) return { ok: false, msg: '查無此優惠代碼' };
@@ -128,10 +139,14 @@ export function calcShip(S, subtotal, discount, qty, cold) {
 /* ---------- 照片與插圖 ---------- */
 export const okId = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(id);
 const imgCache = new Map();
-/** 讀取存在資料庫的照片（data URL），有快取 */
+// 正式網站透過 Cloudflare 的 /img/<編號> 取得照片（有邊緣快取，不耗 Firebase 流量）；
+// 本機測試沒有 Cloudflare Functions，改為直接讀 Firestore。
+const EDGE_IMG = location.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(location.hostname);
+/** 取得照片網址：正式站回傳 /img/<編號>，本機回傳 data URL；有快取 */
 export async function loadImage(api, id) {
   if (!okId(id)) return null;
   if (imgCache.has(id)) return imgCache.get(id);
+  if (EDGE_IMG) { const u = Promise.resolve(`/img/${id}`); imgCache.set(id, u); return u; }
   const p = api.get(`images/${id}`).then((d) => (d && typeof d.data === 'string' && d.data.startsWith('data:image/') ? d.data : null)).catch(() => null);
   imgCache.set(id, p);
   return p;

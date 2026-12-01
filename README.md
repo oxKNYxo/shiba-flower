@@ -2,10 +2,9 @@
 
 顧客用手機或電腦打開網址就能下單，不用下載 App、不用註冊。店家後台與訂購網頁即時同步。
 
-- 訂購網頁：`https://shiba-flower.pages.dev/`
-- 店家後台：`https://shiba-flower.pages.dev/admin.html`
-
-> 網址以 Cloudflare 實際給的 `xxx.pages.dev` 為準。
+- 訂購網頁：https://shiba-flower.a-hey.com/
+- 店家後台：https://shiba-flower.a-hey.com/admin.html
+- 備用網址：https://shiba-flower.pages.dev/
 
 ## 架構
 
@@ -29,6 +28,7 @@
 | `firebase-config.js` | Firebase 網頁設定值（不是密碼，可公開） |
 | `firestore.rules` | 資料庫安全規則 |
 | `_headers` | Cloudflare Pages 回應標頭（安全、快取、後台不被搜尋引擎收錄） |
+| `functions/img/[id].js` | Cloudflare 照片快取：`/img/<照片編號>` 第一次從 Firestore 讀取，之後由 Cloudflare 暫存提供 |
 
 ---
 
@@ -50,7 +50,7 @@
 ### 4. 開啟後台登入
 1. 左側「Authentication」→「開始使用」→ 登入方式選「電子郵件/密碼」並啟用。
 2. 「使用者」→「新增使用者」，建立老闆的信箱與密碼，複製該使用者的 **UID**。
-3. 「設定」→「授權網域」→ 新增 `shiba-flower.pages.dev`（之後綁自訂網域也要加）。
+3. 「設定」→「授權網域」→ 新增 `shiba-flower.a-hey.com` 與 `shiba-flower.pages.dev`。
 
 ### 5. 設定老闆帳號
 1. Firestore →「資料」→「開始集合」，集合 ID 輸入 `admins`。
@@ -78,6 +78,7 @@
    | 建置輸出目錄 | `/` |
 
 4. 按「儲存並部署」，約 1 分鐘後上線。之後每次 push 到 `master` 都會自動部署；推到其他分支會產生預覽網址，不影響正式站。
+5. 專案 →「自訂網域」→ 新增 `shiba-flower.a-hey.com`（`a-hey.com` 在同一個 Cloudflare 帳號，DNS 的 CNAME 會自動建立）。
 
 ---
 
@@ -105,6 +106,20 @@
 - **逾期未匯款**：按「取消逾期未匯款」一次取消，庫存與優惠代碼名額自動歸還。
 - **報表**：訂單頁篩選後按「匯出 CSV」。
 
+## 資料存放位置（Firestore）
+
+| 位置 | 內容 |
+|---|---|
+| `products/<商品ID>` | 商品：名稱、價格、說明、顆數、上架狀態、照片編號、排序（`sort`） |
+| `config/shop` | 商店設定：運費、匯款帳號、到貨日規則；`prices` 價目表由商品自動產生，供安全規則驗算金額 |
+| `stock/<商品ID>` | 有控管數量的商品庫存 |
+| `images/<商品ID>_<crop或orig>_<日期>_<亂碼>` | 商品照片；欄位 `productName`、`kind`（裁切後／原圖）、`fileName`、`sizeKB` 可辨識是哪張 |
+| `coupons/<代碼>` | 優惠代碼 |
+| `orders/<亂碼>` | 訂單 |
+| `admins/<使用者 UID>` | 後台人員與角色 |
+
+照片換掉、改回插圖或刪除商品後，按「儲存所有設定」時會自動刪掉不再使用的舊照片。
+
 ## 常見問題
 
 **顧客會看到別人的訂單嗎？**
@@ -116,5 +131,5 @@
 **修改了 `firestore.rules`？**
 推上 GitHub 不會自動生效，要到 Firebase 主控台「規則」分頁貼上並發布。
 
-**想用自己的網域？**
+**要換網域？**
 Cloudflare Pages 專案 →「自訂網域」新增，再到 Firebase「授權網域」加上同一個網域。

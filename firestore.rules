@@ -31,8 +31,12 @@ service cloud.firestore {
       allow write: if isOwner();
     }
 
-    // ---------- 商店設定、商品、照片：大家可讀，老闆可改 ----------
+    // ---------- 商店設定（含價目表）、商品、照片：大家可讀，老闆可改 ----------
     match /config/{docId} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /products/{productId} {
       allow read: if true;
       allow write: if isOwner();
     }
